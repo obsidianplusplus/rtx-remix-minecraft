@@ -1,0 +1,11 @@
+// SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+// SPDX-License-Identifier: Apache-2.0
+
+plugins {
+    id 'fabric-loom'
+    id 'java'
+}
+
+apply from: rootProject.file('gradle/loader-module.gradle')
+apply from: rootProject.file('versions/1.21.4/minecraft/sources.gradle')
+apply from: file('integration.gradle')

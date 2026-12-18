@@ -1,0 +1,156 @@
+name: Bug report
+description: Something in the mod is broken, renders wrongly, or crashes.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        请在这里报告本项目的安装、启动和游戏内问题。请提供游戏版本、加载器、Java 版本、
+        复现步骤及预期结果。如需上传日志，请先移除账号、访问令牌、个人路径和服务器地址。
+        Please include the game, loader, Java version, reproduction steps and expected result.
+        Remove account details, tokens, local paths and server addresses from logs before sharing.
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you saw, and what you expected instead.
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: >-
+        The shortest path from launching the game to seeing the problem.
+        Include the world, the place, the time of day, and the weather when
+        they matter.
+      placeholder: |
+        1. Launch your RTX Remix profile
+        2. ...
+    validations:
+      required: true
+
+  - type: input
+    id: mod-file
+    attributes:
+      label: Mod file name
+      description: >-
+        The full file name from the mods folder in your game directory. For a
+        manually installed release, it identifies the mod version, Minecraft
+        version, loader, and architecture.
+      placeholder: rtx-remix-renderer-0.2.0-mc1.21.1-fabric-win64.jar
+    validations:
+      required: true
+
+  - type: dropdown
+    id: launcher
+    attributes:
+      label: Launcher
+      options:
+        - Prism Launcher
+        - Microsoft launcher
+        - Other
+    validations:
+      required: true
+
+  - type: dropdown
+    id: architecture
+    attributes:
+      label: Windows architecture
+      description: >-
+        Run `systeminfo | findstr "System Type"` in a Command Prompt.
+      options:
+        - x64-based PC
+        - ARM64-based PC
+    validations:
+      required: true
+
+  - type: input
+    id: gpu
+    attributes:
+      label: GPU and driver version
+      description: From the NVIDIA app, or `nvidia-smi` in a Command Prompt.
+      placeholder: GeForce RTX 4080, driver 000.00
+    validations:
+      required: true
+
+  - type: dropdown
+    id: display-gpu
+    attributes:
+      label: On a laptop, which chip drives the display
+      description: >-
+        Windows Settings, Display, Graphics. A display driven by the built-in
+        graphics chip explains a large class of reports on its own.
+      options:
+        - Not a laptop
+        - The NVIDIA GPU
+        - The built-in graphics chip
+        - Not sure
+    validations:
+      required: true
+
+  - type: input
+    id: resource-packs
+    attributes:
+      label: Resource packs in use
+      description: >-
+        From Options, Resource Packs, top to bottom. Material and lighting bugs
+        depend on this. Say "built-in baseline only" if you have not added any.
+    validations:
+      required: true
+
+  - type: textarea
+    id: other-mods
+    attributes:
+      label: Other mods installed
+      description: >-
+        Every other file in the mods folder, or "none". Compatibility with
+        other mods has had limited testing, so this is often the cause. If
+        the problem goes away with the other mods removed, say so.
+    validations:
+      required: true
+
+  - type: textarea
+    id: rtx-status
+    attributes:
+      label: Output of /rtx status
+      description: Type it in chat and copy the lines out of the chat window.
+      render: text
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: >-
+        Attach two files from the game directory as files rather than pasting
+        part of them: `logs\latest.log` and `rtx-remix\logs\remix-dxvk.log`.
+    validations:
+      required: true
+
+  - type: textarea
+    id: crash-files
+    attributes:
+      label: Crash files
+      description: >-
+        For a crash, zip and attach whatever the game directory has of the
+        `crash-reports` folder, the `crash_report_*.txt` files in the `crash`
+        folder, and any `hs_err_pid*.log`. Leave out the `.dmp` files. Those
+        from version 0.1.0 can contain your Minecraft sign-in token, and so
+        can full-detail dumps, which are opt-in for testing.
+    validations:
+      required: false
+
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Screenshots and an RTX on and off pair
+      description: >-
+        For a visual bug, attach two screenshots taken from the same position:
+        one as you found it, then one after `/rtx off`. The pair shows whether
+        the fault is in the world or in the path tracer.
+    validations:
+      required: false

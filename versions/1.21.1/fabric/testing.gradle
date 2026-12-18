@@ -1,0 +1,22 @@
+// SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+// SPDX-License-Identifier: Apache-2.0
+
+def fabricTest = tasks.register('fabricTest', Test) {
+    group = 'verification'
+    description = '在 Fabric Loader 环境中验证渲染器集成。'
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath - configurations.testRuntimeClasspath +
+            configurations.fabricTestRuntime
+    useJUnitPlatform {
+        includeTags 'fabric'
+    }
+    systemProperty 'fabric.side', 'client'
+    workingDir = repoRoot
+}
+
+test {
+    dependsOn fabricTest
+    useJUnitPlatform {
+        excludeTags 'fabric'
+    }
+}

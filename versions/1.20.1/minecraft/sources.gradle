@@ -1,0 +1,20 @@
+// SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+// SPDX-License-Identifier: Apache-2.0
+
+// 复用 1.20.4 的源文件查找规则，始终使用本版游戏包和映射。
+apply from: rootProject.file('versions/1.20.4/minecraft/sources.gradle')
+
+// 本版的可见集归 LevelRenderer 所有，区块发送也由原版区块映射直接处理。
+// 仅排除后来版本才有的调度器与图遍历实现，沿用原版可见性计算。
+sourceSets.main.java.exclude(
+        '**/ChunkRenderingDataPreparerMixin.java',
+        '**/RenderableChunksMixin.java',
+        '**/ChunkDataSenderMixin.java',
+        '**/ChunkInfoPool.java',
+        '**/ReachedChunkSet.java',
+        '**/RenderableChunksBuffers.java',
+        '**/VisibilityGraphBuffers.java',
+        '**/BuiltChunkFrustumIndex.java',
+        '**/BuiltChunkFrustumIndexBuild.java',
+        '**/ClientboundPayloadFabricMixin.java',
+        '**/ServerboundPayloadFabricMixin.java')

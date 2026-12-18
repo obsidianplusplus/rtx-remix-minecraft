@@ -1,0 +1,16 @@
+// SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+// SPDX-License-Identifier: Apache-2.0
+
+// 两版的游戏接口和资源格式一致。每个目标仍独立解析依赖、编译、重映射和执行测试。
+def common = rootProject.file('versions/1.21.1')
+ext.adapterRoot = new File(common, loaderState.provider)
+sourceSets {
+    main {
+        java.srcDirs new File(common, 'minecraft/main/java'), new File(adapterRoot, 'src/main/java')
+        resources.srcDirs new File(common, 'minecraft/main/resources'), new File(adapterRoot, 'src/main/resources')
+    }
+    test {
+        java.srcDirs new File(common, 'minecraft/test/java'), new File(adapterRoot, 'src/test/java')
+        resources.srcDirs new File(common, 'minecraft/test/resources'), new File(adapterRoot, 'src/test/resources')
+    }
+}

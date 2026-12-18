@@ -1,0 +1,45 @@
+// SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+// SPDX-License-Identifier: Apache-2.0
+
+plugins {
+    id 'fabric-loom'
+    id 'java'
+}
+
+apply from: rootProject.file('gradle/loader-module.gradle')
+apply from: rootProject.file('versions/1.20.1/minecraft/sources.gradle')
+
+loom {
+    accessWidenerPath = file('src/main/resources/rtx-remix-renderer.accesswidener')
+    mixin {
+        defaultRefmapName = 'rtx-remix-renderer-refmap.json'
+    }
+    runs {
+        client {
+            runDir '../../../run'
+        }
+    }
+}
+
+def fabricLoaderVersion = loaderState.loader.version
+
+configurations {
+    fabricTestRuntime {
+        extendsFrom testRuntimeClasspath
+    }
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:${minecraftVersion}"
+    mappings loom.officialMojangMappings()
+    modImplementation "net.fabricmc:fabric-loader:${fabricLoaderVersion}"
+
+    fabricTestRuntime "net.fabricmc:fabric-loader-junit:${fabricLoaderVersion}"
+}
+
+apply from: new File(adapterRoot, 'testing.gradle')
+
+// 限于普通测试。标记了 fabric 的集成测试由加载器接管注册表初始化。
+test {
+    systemProperty 'junit.jupiter.extensions.autodetection.enabled', 'true'
+}

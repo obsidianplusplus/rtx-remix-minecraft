@@ -1,0 +1,28 @@
+// SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+// SPDX-License-Identifier: Apache-2.0
+
+// 从所选版本开始查找实现，先出现的同名文件优先。每一版只覆盖变化的接口。
+def roots = [minecraftVersion, '1.20.4', '1.20.6', '1.21.1'].unique().collect {
+    rootProject.file("versions/${it}")
+}
+ext.adapterRoot = rootProject.file("versions/1.21.1/${loaderState.provider}")
+def includeVersion = { sources, String relative ->
+    def dirs = roots.collect { new File(it, relative) }
+    // 当前目标已在公共脚本中声明。
+    dirs.tail().each { sources.srcDir(it) }
+    sources.exclude { item ->
+        if (item.directory) return false
+        def path = item.file.toPath()
+        def index = dirs.findIndexOf { path.startsWith(it.toPath()) }
+        return index > 0 && dirs.take(index).any { new File(it, item.relativePath.pathString).isFile() }
+    }
+}
+[sourceSets.main, sourceSets.test].each { source ->
+    includeVersion(source.java, "minecraft/${source.name}/java")
+    includeVersion(source.resources, "minecraft/${source.name}/resources")
+    includeVersion(source.java, "${loaderState.provider}/src/${source.name}/java")
+    includeVersion(source.resources, "${loaderState.provider}/src/${source.name}/resources")
+}
+sourceSets.main.resources.exclude('data/*/recipe/**', 'data/*/loot_table/**', 'data/*/tags/block/**')
+// 旧版法线矩阵没有可信标记，复用姿态时只需还原两个矩阵。
+sourceSets.main.java.exclude('**/MatrixStackEntryAccessor.java')

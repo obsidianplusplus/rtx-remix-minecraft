@@ -1,0 +1,47 @@
+// SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+// SPDX-License-Identifier: Apache-2.0
+
+plugins {
+    id 'java'
+    id 'net.neoforged.moddev'
+}
+apply from: rootProject.file('gradle/loader-module.gradle')
+apply from: rootProject.file('versions/1.20.5/minecraft/sources.gradle')
+
+ext.neoForgeVersion = loaderState.loader.version
+// 20.5 只发布了 Maven POM 和分类构件。将原版开发包和依赖声明提供给 ModDev。
+dependencies.components.withModule('net.neoforged:neoforge') { component ->
+    def version = component.id.version
+    component.withVariant('sources') {
+        withDependencies { clear() }
+    }
+    component.withVariant('runtime') {
+        withFiles {
+            removeAllFiles()
+            addFile("neoforge-${version}-universal.jar")
+        }
+    }
+    component.addVariant('modDevBundle') {
+        withCapabilities { addCapability('net.neoforged', 'neoforge-moddev-bundle', version) }
+        withFiles { addFile("neoforge-${version}-userdev.jar") }
+        withDependencies { add('net.neoforged:neoform:1.20.5-20240423.152201') }
+    }
+    ['compile', 'runtime'].each { usage ->
+        component.addVariant("modDev${usage.capitalize()}", usage) {
+            withCapabilities {
+                removeCapability('net.neoforged', 'neoforge')
+                addCapability('net.neoforged', 'neoforge-dependencies', version)
+            }
+            withFiles { removeAllFiles() }
+        }
+    }
+}
+apply from: rootProject.file('versions/1.20.6/neoforge/integration.gradle')
+
+// 20.5 内置的 MixinExtras 0.3.5 缺少方块实体捕获需要的 WrapMethod。
+dependencies {
+    jarJar(implementation('io.github.llamalad7:mixinextras-neoforge:0.4.1'))
+    // 旧版 POM 仅声明 Linux 本机库。Windows 下测试直接缓冲区也需要 LWJGL 的本机实现。
+    testRuntimeOnly 'org.lwjgl:lwjgl:3.3.3:natives-windows'
+    testRuntimeOnly 'org.lwjgl:lwjgl:3.3.3:natives-windows-arm64'
+}

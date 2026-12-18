@@ -1,0 +1,36 @@
+// SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+// SPDX-License-Identifier: Apache-2.0
+
+// 从共享目录读取兼容代码。同一路径下本版的实现优先，避免两个源集同时提供一个类。
+def common = rootProject.file('versions/1.21.1')
+def port = rootProject.file('versions/1.20.6')
+def selected = rootProject.file("versions/${minecraftVersion}")
+ext.adapterRoot = new File(common, loaderState.provider)
+def includeVersion = { sources, String relative ->
+    File base = new File(common, relative)
+    File overrides = new File(port, relative)
+    File local = new File(selected, relative)
+    sources.srcDir(base)
+    // 当前目标的目录由公共构建脚本添加，只有 1.20.5 需要额外引入 1.20.6。
+    if (port != selected) {
+        sources.srcDir(overrides)
+    }
+    sources.exclude { item ->
+        if (item.directory) return false
+        def path = item.file.toPath()
+        def name = item.relativePath.pathString
+        if (path.startsWith(base.toPath())) {
+            return new File(overrides, name).isFile() || new File(local, name).isFile()
+        }
+        return port != selected && path.startsWith(overrides.toPath()) &&
+                new File(local, name).isFile()
+    }
+}
+[sourceSets.main, sourceSets.test].each { source ->
+    includeVersion(source.java, "minecraft/${source.name}/java")
+    includeVersion(source.resources, "minecraft/${source.name}/resources")
+    includeVersion(source.java, "${loaderState.provider}/src/${source.name}/java")
+    includeVersion(source.resources, "${loaderState.provider}/src/${source.name}/resources")
+}
+// 1.20 使用复数形式的数据包路径，不能同时携带两套配方和标签。
+sourceSets.main.resources.exclude('data/*/recipe/**', 'data/*/loot_table/**', 'data/*/tags/block/**')

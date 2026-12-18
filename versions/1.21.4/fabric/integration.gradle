@@ -1,0 +1,38 @@
+// SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+// SPDX-License-Identifier: Apache-2.0
+
+def accessFile = rootProject.file('versions/1.21.4/fabric/src/main/resources/rtx-remix-renderer.accesswidener')
+loom {
+    accessWidenerPath = accessFile
+    mixin {
+        defaultRefmapName = 'rtx-remix-renderer-refmap.json'
+    }
+    runs {
+        client {
+            runDir '../../../run'
+        }
+    }
+}
+
+def fabricLoaderVersion = loaderState.loader.version
+
+configurations {
+    fabricTestRuntime {
+        extendsFrom testRuntimeClasspath
+    }
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:${minecraftVersion}"
+    mappings loom.officialMojangMappings()
+    modImplementation "net.fabricmc:fabric-loader:${fabricLoaderVersion}"
+
+    fabricTestRuntime "net.fabricmc:fabric-loader-junit:${fabricLoaderVersion}"
+}
+
+apply from: new File(adapterRoot, 'testing.gradle')
+
+// 新版着色器管理器按命名空间自动发现程序，无须修改路径或接管重载。
+sourceSets.main.java.exclude(
+        'com/nvidia/rtxremix/fabric/mixin/GameRendererFabricMixin.java',
+        'com/nvidia/rtxremix/fabric/mixin/ShaderInstanceFabricMixin.java')

@@ -1,0 +1,12 @@
+// SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+// SPDX-License-Identifier: Apache-2.0
+
+plugins {
+    id 'java'
+    id 'net.neoforged.moddev'
+}
+apply from: rootProject.file('gradle/loader-module.gradle')
+apply from: rootProject.file('versions/1.20.6/minecraft/sources.gradle')
+
+ext.neoForgeVersion = loaderState.loader.version
+apply from: file('integration.gradle')

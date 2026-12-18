@@ -1,0 +1,37 @@
+modLoader="javafml"
+loaderVersion="[${loaderMajor},)"
+license="Apache-2.0"
+
+[[mixins]]
+config="rtx-remix-renderer.mixins.json"
+
+[[mixins]]
+config="rtx-remix-renderer.vanilla-section.mixins.json"
+
+[[mixins]]
+config="rtx-remix-renderer.forge.mixins.json"
+
+[[mixins]]
+config="rtx-remix-renderer.forge-quick-play.mixins.json"
+
+[[mods]]
+modId="rtx_remix_renderer"
+version="${file.jarVersion}"
+displayName="RTX Remix for Minecraft"
+description='''使用 NVIDIA RTX Remix 路径追踪技术渲染 Minecraft。
+本模组并非 Minecraft 官方产品，未经 Mojang 或 Microsoft 批准，与两者均无关联。
+NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.'''
+
+[[dependencies.rtx_remix_renderer]]
+modId="forge"
+mandatory=true
+versionRange="${loaderVersionRange}"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.rtx_remix_renderer]]
+modId="minecraft"
+mandatory=true
+versionRange="${minecraftVersionRange}"
+ordering="NONE"
+side="BOTH"

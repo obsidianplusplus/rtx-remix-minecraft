@@ -1,0 +1,47 @@
+// SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+// SPDX-License-Identifier: Apache-2.0
+
+buildscript {
+    def modulePath = rootProject.relativePath(project.projectDir).replace('\\', '/')
+    def loaderEntry = gradle.ext.targetState.loaders.find { loaderId, candidate ->
+        candidate.projectPath == project.path && candidate.module == modulePath
+    }
+    if (loaderEntry == null) {
+        throw new GradleException(
+                "项目 ${project.path} 缺少匹配的加载器声明")
+    }
+    repositories {
+        maven { url = 'https://repo.spongepowered.org/repository/maven-public/' }
+    }
+    dependencies {
+        classpath "org.spongepowered:mixingradle:" +
+                loaderEntry.value.mixinGradleVersion
+    }
+}
+
+plugins {
+    id 'java'
+    id 'net.minecraftforge.gradle'
+}
+apply plugin: 'org.spongepowered.mixin'
+jarJar.enable()
+apply from: rootProject.file('gradle/loader-module.gradle')
+
+// Forge 在同一模块目录中读取类和资源，否则会将它们视为不同的模块。
+sourceSets.each {
+    def dir = layout.buildDirectory.dir("sourceSets/$it.name")
+    it.output.resourcesDir = dir
+    it.java.destinationDirectory = dir
+}
+apply from: rootProject.file('versions/1.20.6/minecraft/sources.gradle')
+
+ext.forgeVersion = loaderState.loader.version
+apply from: new File(adapterRoot, 'integration.gradle')
+
+// Forge 50 自带的 Mixin 0.8.5 不识别 JAVA_21。这里只声明注入代码需要的语言特性，
+// 不改变模组的 Java 21 字节码目标和 Java 25 运行环境。
+processResources {
+    filesMatching('rtx-remix-renderer*.mixins.json') {
+        filter { line -> line.replace('"JAVA_21"', '"JAVA_17"') }
+    }
+}

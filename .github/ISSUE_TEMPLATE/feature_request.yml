@@ -1,0 +1,56 @@
+name: Feature request
+description: Suggest something the mod should do that it does not do today.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        请说明希望改善的游戏或安装体验，并列出使用的 Minecraft 版本和加载器。
+        Describe the desired behavior, your version of Minecraft and your loader.
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Which part of the mod
+      options:
+        - Rendering, what is captured and how it looks
+        - Settings screen
+        - Chat commands and keys
+        - Lighting profiles and zones
+        - Camera paths
+        - Resource pack support
+        - Installer
+        - Documentation
+        - Something else
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do
+      description: >-
+        Describe the situation rather than the solution. What are you building,
+        playing, or capturing, and where does the mod get in the way today?
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What you would like it to do
+      description: >-
+        If you have a shape in mind, sketch it: the setting, the command, or
+        the file. Screenshots and references from other renderers help.
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: What you tried instead
+      description: >-
+        Existing settings, commands, conf profiles, or resource-pack tricks you
+        already tried, and why they did not do the job.
+    validations:
+      required: false

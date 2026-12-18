@@ -1,0 +1,38 @@
+# Every version of each rtx-remix/ payload file that has shipped, one line per
+# version: the SHA-256 of the file with CRLF line endings folded to LF, two
+# spaces, and the file's path under the JAR's native/ root.
+#
+# NativeExtractor replaces a live payload file only when its hash appears here
+# for that path, which proves the file is an untouched earlier default rather
+# than someone's edit. Append a line whenever a payload file changes and never
+# remove one: an install can still hold any version that ever shipped.
+# ShippedPayloadHistoryTest fails with the line to append when the current
+# payload is missing from this list.
+
+# 0.1.0
+ca3e2f855a249f678ab0f6670e346c55084da9df4d3534ad4496575aeda459df  rtx-remix/mods/minecraft-logic/confs/biomes/plains.conf
+4a7a90b1f2191ec267f1475d3c925c641854b0bf45d1f938b88f6141b37c621a  rtx-remix/mods/minecraft-logic/confs/time/dawn.conf
+5267c814a6396b823ac7ae5739518fee027d3dc911ad3fffcc94a1d5d45f88ba  rtx-remix/mods/minecraft-logic/confs/time/day.conf
+ce4cd0c036ecade4a24efb71aa86bd20359c23c7264940349144b7d0cb274368  rtx-remix/mods/minecraft-logic/confs/time/dusk.conf
+4086401d0c87061e590ff7632ff4830661491f2f1605a02ce34de4e0fdd51f4d  rtx-remix/mods/minecraft-logic/confs/time/night.conf
+510aafd4922131cad43a8a707d20f8f483d12de330be4d8450c09dea5bb8bb54  rtx-remix/mods/minecraft-logic/confs/view_distance.conf
+a6f4ab6dec3f0226bf51cd54656ef29831f34f8362fb80ef30de75abc60cec06  rtx-remix/mods/minecraft-logic/confs/volumetrics/settling.conf
+7e24dab633d83a952fa66fcc33e87b4727b59af8eed8587484c272029a4c68bc  rtx-remix/mods/minecraft-logic/confs/water.conf
+0760e6291bbee483b8eec2a74c6fb16ece0c3613957db8d98612abe18075cb7d  rtx-remix/mods/minecraft-logic/confs/weather/rain.conf
+c4a32e583a03db01fe3e651242bcdd3958276514f0658ea536105bbe3151c0d1  rtx-remix/mods/minecraft-logic/confs/weather/thunder.conf
+a9c38cdc9ba1883ef294ac6815e3665880aa91e9fc10cc081a87ce622dc13e12  rtx-remix/mods/minecraft-logic/confs/zones/cave.conf
+7d00349b65d248c0d08ac0a5c9a425f94fe10a41b349b446fc36d052010b7a31  rtx-remix/mods/minecraft-logic/README.md
+
+# Unreleased
+278dab8e812a08ce34557e84299d281c833e7a31a17b32ce96be9dace4f3868a  rtx-remix/mods/minecraft-logic/README.md
+53322000a5d2480b7280a9298d3d813faff7e79af750de0c0b82350d68058964  rtx-remix/mods/minecraft-logic/confs/biomes/plains.conf
+9d608d4942252823d60a763f255cff593f65af36da3251107eff20075488d732  rtx-remix/mods/minecraft-logic/confs/time/dawn.conf
+f2e861374de6a2db99cb649f69e2e822c1fee76e1e1e706fabf6a0c07e307f51  rtx-remix/mods/minecraft-logic/confs/time/day.conf
+33190a88d2c27843d4dd78b443faccb7f4550a1ab929914690939425f9e8459e  rtx-remix/mods/minecraft-logic/confs/time/dusk.conf
+55604208cb42e5b11c9d7fe588c51c8b8f94ca4c1c8c66b9bdf629de113d04ea  rtx-remix/mods/minecraft-logic/confs/time/night.conf
+91ae4d5e5202fe81dde28ad6bb94fe923447875897eca54740406233e35bfdd5  rtx-remix/mods/minecraft-logic/confs/view_distance.conf
+2a7c8d727aff563600a8f50db88245fc49e2c03fc8c9472aef3451d17cc7654c  rtx-remix/mods/minecraft-logic/confs/volumetrics/settling.conf
+b02de326d0063c4759019928818de99e573075abd112b19504090d1acc7b3efa  rtx-remix/mods/minecraft-logic/confs/water.conf
+e470480e40799676ea41eb680d8d0c4af4c90289886b589f861e849c29a4b4ed  rtx-remix/mods/minecraft-logic/confs/weather/rain.conf
+3d9aa9398984ff02ab62aa6866fb4f39f264638405cf5cbc9fba7c4868dd26b3  rtx-remix/mods/minecraft-logic/confs/weather/thunder.conf
+075a880c4da309b5d88d116db191fab611294006da39c2f47a6edb62cf34a8dd  rtx-remix/mods/minecraft-logic/confs/zones/cave.conf

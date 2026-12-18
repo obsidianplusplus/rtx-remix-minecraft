@@ -1,0 +1,17 @@
+// SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+// SPDX-License-Identifier: Apache-2.0
+
+apply from: rootProject.file('versions/1.21.1/neoforge/integration.gradle')
+
+// 20.5 和 20.6 仍在原版重建任务中生成区块，构造渲染区域时由共享注入点保留快照。
+sourceSets.main.java.exclude(
+        'com/nvidia/rtxremix/neoforge/mixin/SectionBuilderNeoForgeMixin.java',
+        'com/nvidia/rtxremix/neoforge/mixin/ChunkRendererRegionNeoForgeMixin.java')
+
+jar {
+    manifest.attributes('MixinConfigs': [
+            'rtx-remix-renderer.mixins.json',
+            'rtx-remix-renderer.neoforge.mixins.json',
+            'rtx-remix-renderer.vanilla-section.mixins.json'
+    ].join(','))
+}

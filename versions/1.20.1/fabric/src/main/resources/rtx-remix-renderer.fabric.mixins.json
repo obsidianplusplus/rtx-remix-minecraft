@@ -1,0 +1,32 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.nvidia.rtxremix.fabric.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "refmap": "rtx-remix-renderer-refmap.json",
+  "mixins": [
+    "BuiltInPacksFabricMixin",
+    "BuiltInRegistriesFabricMixin",
+    "CreativeModeTabFabricMixin",
+    "ServerListenerFabricMixin"
+  ],
+  "client": [
+    "ClientLevelFabricMixin",
+    "ClientListenerFabricMixin",
+    "GameRendererFabricMixin",
+    "LevelChunkFabricMixin",
+    "LevelRendererFabricMixin",
+    "MinecraftFabricMixin",
+    "ModelLayersFabricMixin",
+    "MultipartBakedModelFabricMixin",
+    "OptionsFabricMixin",
+    "OptionsScreenFabricMixin",
+    "ParticleEngineFabricMixin",
+    "ShaderInstanceFabricMixin",
+    "WeightedBakedModelFabricMixin",
+    "WindowFabricMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

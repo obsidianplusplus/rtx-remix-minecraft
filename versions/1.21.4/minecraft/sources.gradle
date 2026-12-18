@@ -1,0 +1,32 @@
+// SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+// SPDX-License-Identifier: Apache-2.0
+
+// 原有接口兼容时引用主版本源码；本版的同名实现优先。
+def common = rootProject.file('versions/1.21.1')
+def local = rootProject.file('versions/1.21.4')
+ext.adapterRoot = new File(common, loaderState.provider)
+def includeCommon = { sources, String relative ->
+    File base = new File(common, relative)
+    File overrides = new File(local, relative)
+    sources.srcDir(base)
+    sources.exclude { item ->
+        !item.directory && item.file.toPath().startsWith(base.toPath()) &&
+                new File(overrides, item.relativePath.pathString).isFile()
+    }
+}
+[sourceSets.main, sourceSets.test].each { source ->
+    includeCommon(source.java, "minecraft/${source.name}/java")
+    includeCommon(source.resources, "minecraft/${source.name}/resources")
+    includeCommon(source.java, "${loaderState.provider}/src/${source.name}/java")
+    includeCommon(source.resources, "${loaderState.provider}/src/${source.name}/resources")
+}
+
+// 原版将异步下载的皮肤作为 DynamicTexture 注册，已有注册钩子可捕获其像素。
+sourceSets.main.java.exclude('com/nvidia/rtxremix/minecraft/mixin/PlayerSkinTextureMixin.java')
+// 耳朵图层改为读取预先算好的玩家状态，不再调用 getName。
+sourceSets.main.java.exclude('com/nvidia/rtxremix/minecraft/mixin/Deadmau5FeatureRendererMixin.java')
+// ServerChunkCache 已复用 tickingChunks 列表，不再为每个区块每刻构造 ChunkAndHolder。
+sourceSets.main.java.exclude(
+        'com/nvidia/rtxremix/minecraft/mixin/ChunkHolderMixin.java',
+        'com/nvidia/rtxremix/minecraft/mixin/ServerChunkManagerMixin.java',
+        'com/nvidia/rtxremix/minecraft/terrain/ChunkHolderTickEntry.java')

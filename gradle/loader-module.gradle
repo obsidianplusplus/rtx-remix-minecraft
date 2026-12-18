@@ -1,0 +1,291 @@
+/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+apply from: rootProject.file('packaging/runtime-payload.gradle')
+
+def state = gradle.ext.targetState
+def modulePath = rootProject.relativePath(project.projectDir).replace('\\', '/')
+def loaderEntry = state.loaders.find { loaderId, candidate ->
+    candidate.projectPath == project.path && candidate.module == modulePath
+}
+if (loaderEntry == null) {
+    throw new GradleException(
+            "Project ${project.path} at ${modulePath} has no matching loader declaration " +
+            'in project-state.json')
+}
+def loader = loaderEntry.value
+def minecraftModule = state.minecraft.module
+if (!minecraftModule || !rootProject.file(minecraftModule).directory) {
+    throw new GradleException(
+            "Minecraft ${state.minecraft.version} module '${minecraftModule}' is missing")
+}
+
+ext.loaderState = loader
+ext.minecraftVersion = state.minecraft.version
+ext.javaTarget = state.minecraft.javaTarget.intValue()
+ext.repoRoot = rootProject.projectDir
+ext.buildArches = rootProject.ext.sharedBuildArches
+ext.archProperty = rootProject.ext.sharedArchProperty
+ext.resolvedBuildVersion = rootProject.ext.sharedBuildVersion
+
+group = state.mod.group
+version = rootProject.version
+
+base {
+    archivesName = loader.archiveBaseName
+}
+
+// 开发包保留固定文件名，内部版本仍包含时间和提交号，供运行时判断是否需要解压。
+tasks.withType(AbstractArchiveTask).configureEach {
+    archiveVersion.set(state.mod.version)
+}
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(javaTarget)
+    }
+    withSourcesJar()
+}
+
+repositories {
+    mavenCentral()
+}
+
+sourceSets {
+    main {
+        java {
+            srcDir rootProject.file("${minecraftModule}/main/java")
+            srcDir rootProject.file('renderer-core/src')
+            srcDir rootProject.file('rtxremix-java/src')
+        }
+        resources {
+            srcDir rootProject.file("${minecraftModule}/main/resources")
+            srcDir rootProject.file('renderer-core/main/resources')
+        }
+    }
+    test {
+        java {
+            srcDir rootProject.file("${minecraftModule}/test/java")
+            srcDir rootProject.file('renderer-core/test')
+            srcDir rootProject.file('rtxremix-java/test')
+        }
+        resources {
+            srcDir rootProject.file("${minecraftModule}/test/resources")
+        }
+    }
+}
+
+dependencies {
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.10.2'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release = javaTarget
+}
+
+// 编译仍遵循游戏的字节码目标。指定游戏 JDK 后，让所有测试在同一运行时执行。
+def gameJava = providers.environmentVariable('JAVA25_HOME').isPresent()
+        ? state.minecraft.javaRuntime : javaTarget
+def testLauncher = javaToolchains.launcherFor {
+    languageVersion = JavaLanguageVersion.of(gameJava ?: javaTarget)
+}
+
+tasks.withType(Test).configureEach {
+    useJUnitPlatform()
+    javaLauncher.set(testLauncher)
+    jvmArgs '--enable-native-access=ALL-UNNAMED'
+    workingDir = repoRoot
+    // 保证不同核心数的测试机使用一致的地形提交上限。
+    systemProperty 'rtxremix.chunk.maxInstalledColumnsPerFrame', '8'
+}
+
+// 在单独进程中检查 JNI 扩展链的所有权，不要求显卡或游戏窗口。
+tasks.register('verifyInstanceChain', JavaExec) {
+    group = 'verification'
+    dependsOn 'testClasses', ':compileNativeWin64'
+    javaLauncher.set(testLauncher)
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.nvidia.rtxremix.InstanceChainTest'
+    jvmArgs '-Xcheck:jni', '--enable-native-access=ALL-UNNAMED'
+    args rootProject.file('build/native/win64/remixbridge.dll').absolutePath
+}
+
+def migrateDevelopmentResourcePacksTask =
+        tasks.register('migrateDevelopmentResourcePacks', Exec) {
+    commandLine 'powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass',
+            '-File', rootProject.file('packaging/migrate_resource_packs.ps1').absolutePath,
+            '-McDir', rootProject.file('run').absolutePath,
+            '-LegacyPackName', 'rtx-remix',
+            '-MinecraftVersion', minecraftVersion,
+            '-ModLoader', loader.displayName
+}
+
+// 保留加载器插件的标准开发任务。项目工具仍通过完成登录的 Prism 启动游戏。
+tasks.matching { it.name == 'runClient' }.configureEach {
+    dependsOn ':setupRuntime'
+    dependsOn migrateDevelopmentResourcePacksTask
+}
+
+def gitShortHash = providers.exec {
+    commandLine 'git', 'rev-parse', '--short=7', 'HEAD'
+}.standardOutput.asText.map { it.trim() }
+def gitBranch = providers.exec {
+    commandLine 'git', 'rev-parse', '--abbrev-ref', 'HEAD'
+}.standardOutput.asText.map { it.trim() }
+
+processResources {
+    exclude 'README.md'
+    inputs.property 'modVersion', resolvedBuildVersion
+    inputs.property 'minecraftVersion', minecraftVersion
+    inputs.property 'javaTarget', javaTarget
+    inputs.property 'loaderVersion', loader.loader.version
+    inputs.property 'loaderVersionRange', loader.loader.versionRange
+    inputs.property 'gitShortHash', gitShortHash
+    inputs.property 'gitBranch', gitBranch
+
+    filesMatching(loader.metadataFile) {
+        expand(
+                version: resolvedBuildVersion,
+                minecraftVersion: minecraftVersion,
+                minecraftVersionRange: state.minecraft.versionRange,
+                javaTarget: javaTarget,
+                loaderVersion: loader.loader.version,
+                loaderMajor: loader.loader.version.tokenize('.')[0],
+                loaderVersionRange: loader.loader.versionRange,
+                file: [jarVersion: '${file.jarVersion}'])
+    }
+    filesMatching('benchmark.properties') {
+        expand 'gitCommit': gitShortHash.get(), 'gitBranch': gitBranch.get()
+    }
+}
+
+jar {
+    from(rootProject.file('LICENSE')) {
+        rename { "${it}_${loader.archiveBaseName}" }
+    }
+    from(rootProject.file('NOTICE')) {
+        rename { "${it}_${loader.archiveBaseName}" }
+    }
+    from(rootProject.file('THIRD_PARTY_NOTICES.md')) {
+        rename { "THIRD_PARTY_NOTICES_${loader.archiveBaseName}.md" }
+    }
+}
+
+def packageSourceTask = tasks.named(loader.packageSourceTask)
+def packageRuntimeArches = archProperty == null
+        ? [universal: supportedRuntimeArches]
+        : [(archProperty): [archProperty]]
+def packageJarTasks = packageRuntimeArches.collectEntries { variant, runtimeArches ->
+    def taskSuffix = variant == 'win64' ? 'Win64' : variant == 'arm64' ? 'Arm64' : 'Universal'
+    [(variant): tasks.register("packageJar${taskSuffix}", Zip) {
+        description = "Assembles the ${loader.displayName} ${variant} distributable JAR"
+        group = 'build'
+        dependsOn packageSourceTask
+        dependsOn runtimeArches.collect {
+            it == 'win64' ? ':fetchRuntimeSdkWin64' : ':fetchRuntimeSdkArm64'
+        }
+        dependsOn runtimeArches.collect {
+            it == 'win64' ? ':compileNativeWin64' : ':compileNativeArm64'
+        }
+        dependsOn ':fetchRuntimeTextures'
+
+        archiveFileName.set(runtimeArtifactFileName(
+                loader.packagedArtifact.pattern,
+                state.mod.version,
+                state.minecraft.version,
+                variant))
+        destinationDirectory.set(layout.buildDirectory.dir('distributions'))
+        configureReproducibleRuntimeArchive(delegate)
+
+        doFirst {
+            checkRuntimeSourceHomogeneity(repoRoot, runtimeArches)
+        }
+        from({ zipTree(packageSourceTask.get().archiveFile.get().asFile) })
+        with runtimePayloadSpec(repoRoot, runtimeArches)
+    }]
+}
+
+def packageJarTask = tasks.register('packageJar') {
+    description = "Assembles the selected ${loader.displayName} distributable JAR"
+    group = 'build'
+    dependsOn packageJarTasks.values()
+}
+
+def packageJarArchives = packageJarTasks.collectEntries { variant, task ->
+    [(variant): task.flatMap { it.archiveFile }]
+}
+def verifyPackageJarTasks = packageJarArchives.collectEntries { variant, archive ->
+    def taskSuffix = variant == 'win64' ? 'Win64' : variant == 'arm64' ? 'Arm64' : 'Universal'
+    [(variant): tasks.register("verifyPackageJar${taskSuffix}") {
+        description = "Verifies the ${loader.displayName} ${variant} distributable runtime payload"
+        group = 'verification'
+        dependsOn packageJarTasks[variant]
+        inputs.file(archive)
+        inputs.dir(rootProject.file('packaging/rtx-remix'))
+        inputs.dir(rootProject.file('packaging/licenses'))
+
+        doLast {
+            verifyRuntimePayloadArchive(
+                    archive.get().asFile, repoRoot, packageRuntimeArches[variant], [loader.metadataFile])
+        }
+    }]
+}
+def verifyPackageJarTask = tasks.register('verifyPackageJar') {
+    description = "Verifies the selected ${loader.displayName} distributable JAR"
+    group = 'verification'
+    dependsOn verifyPackageJarTasks.values()
+}
+
+def installerThinJarTask = tasks.register('installerThinJar', Zip) {
+    description = "Assembles the ${loader.displayName} installer component without a runtime"
+    group = 'build'
+    dependsOn packageSourceTask
+    archiveFileName.set(
+            "${state.mod.id}-${state.mod.version}-mc${state.minecraft.version}-" +
+            "${loaderEntry.key}-thin.jar")
+    destinationDirectory.set(layout.buildDirectory.dir('installer-components'))
+    configureReproducibleRuntimeArchive(delegate)
+    from({ zipTree(packageSourceTask.get().archiveFile.get().asFile) })
+}
+def installerThinJarArchive = installerThinJarTask.flatMap { it.archiveFile }
+def verifyInstallerThinJarTask = tasks.register('verifyInstallerThinJar') {
+    description = "Verifies the ${loader.displayName} installer component"
+    group = 'verification'
+    dependsOn installerThinJarTask
+    inputs.file(installerThinJarArchive)
+
+    doLast {
+        def zip = new java.util.zip.ZipFile(installerThinJarArchive.get().asFile)
+        try {
+            if (zip.getEntry(loader.metadataFile) == null) {
+                throw new GradleException(
+                        "${loader.displayName} installer component is missing ${loader.metadataFile}")
+            }
+            def nativeEntry = java.util.Collections.list(zip.entries()).find {
+                it.name == 'native' || it.name.startsWith('native/')
+            }
+            if (nativeEntry != null) {
+                throw new GradleException(
+                        "${loader.displayName} installer component unexpectedly contains ${nativeEntry.name}")
+            }
+        } finally {
+            zip.close()
+        }
+    }
+}
+
+ext.packageJarArchives = packageJarArchives
+ext.verifyPackageJarTasks = verifyPackageJarTasks
+ext.verifyPackageJarTask = verifyPackageJarTask
+ext.installerThinJarArchive = installerThinJarArchive
+ext.verifyInstallerThinJarTask = verifyInstallerThinJarTask
+
+tasks.register('package') {
+    description = "Builds and verifies the ${loader.displayName} distributable"
+    group = 'build'
+    dependsOn 'build', verifyPackageJarTask
+}

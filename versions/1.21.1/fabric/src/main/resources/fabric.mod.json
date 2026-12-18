@@ -1,0 +1,36 @@
+{
+    "schemaVersion": 1,
+    "id": "rtx-remix-renderer",
+    "version": "${version}",
+    "name": "RTX Remix for Minecraft",
+    "description": "使用 NVIDIA RTX Remix 路径追踪渲染 Minecraft。本模组并非 Minecraft 官方产品，未经 Mojang 或微软批准，与二者无关联。",
+    "authors": [
+        "NVIDIA"
+    ],
+    "contact": {
+        "homepage": "https://github.com/obsidianplusplus/rtx-remix-minecraft",
+        "sources": "https://github.com/obsidianplusplus/rtx-remix-minecraft",
+        "issues": "https://github.com/obsidianplusplus/rtx-remix-minecraft/issues"
+    },
+    "license": "Apache-2.0",
+    "environment": "*",
+    "entrypoints": {
+        "main": [
+            "com.nvidia.rtxremix.fabric.RtxRemixCommonMod"
+        ],
+        "client": [
+            "com.nvidia.rtxremix.fabric.RtxRemixMod"
+        ]
+    },
+    "mixins": [
+        "rtx-remix-renderer.mixins.json",
+        "rtx-remix-renderer.vanilla-section.mixins.json",
+        "rtx-remix-renderer.fabric.mixins.json"
+    ],
+    "accessWidener": "rtx-remix-renderer.accesswidener",
+    "depends": {
+        "fabricloader": "${loaderVersionRange}",
+        "minecraft": "${minecraftVersion}",
+        "java": ">=21"
+    }
+}

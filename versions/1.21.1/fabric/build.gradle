@@ -1,0 +1,94 @@
+/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+plugins {
+    id 'fabric-loom'
+    id 'java'
+}
+
+apply from: rootProject.file('gradle/loader-module.gradle')
+
+// 默认同时打包两种架构，指定 -Parch=win64 或 -Parch=arm64 可缩小本地构建范围。
+def isNarrowedArchBuild = archProperty != null
+logger.lifecycle("Package runtime arches: ${buildArches.join(', ')}" +
+        (isNarrowedArchBuild ? " (single-architecture artifact)" : " (universal artifact)"))
+
+def benchmarkJfrPath = providers.gradleProperty("benchmarkJfrPath")
+def benchmarkQuickPlayWorld = providers.gradleProperty("benchmarkQuickPlayWorld")
+def benchmarkTracyJavaMaxDepth = providers.gradleProperty("benchmarkTracyJavaMaxDepth").orElse("6")
+def benchmarkJfrThrowables = providers.gradleProperty("benchmarkJfrThrowables")
+        .orElse(providers.environmentVariable("RTX_BENCHMARK_JFR_THROWABLES"))
+        .orElse("false")
+
+repositories {
+    mavenCentral()
+    maven {
+        name = 'Fabric'
+        url = 'https://maven.fabricmc.net/'
+    }
+}
+
+loom {
+    accessWidenerPath = file('src/main/resources/rtx-remix-renderer.accesswidener')
+
+    mixin {
+        defaultRefmapName = 'rtx-remix-renderer-refmap.json'
+    }
+    runs {
+        client {
+            // 与 packaging/installer.ps1 中的 RECOMMENDED_JVM_ARGS 保持一致。
+            vmArgs "-Xmx2G", "-XX:+UnlockExperimentalVMOptions", "-XX:+UseG1GC",
+                   "-XX:G1NewSizePercent=20", "-XX:G1ReservePercent=20",
+                   "-XX:MaxGCPauseMillis=50", "-XX:G1HeapRegionSize=32M",
+                   "-XX:HeapDumpPath=MojangTricksIntelDriversForPerformance_javaw.exe_minecraft.exe.heapdump"
+            if (benchmarkJfrPath.isPresent()) {
+                def jfrPath = benchmarkJfrPath.get().replace('\\', '/')
+                // 取消默认的磁盘容量限制，避免长时间录制丢失起始帧。
+                def jfrRecording = "name=rtx-benchmark,settings=profile,disk=true,dumponexit=false,maxsize=0"
+                if (benchmarkJfrThrowables.get().toBoolean()) {
+                    jfrRecording += ",jdk.JavaExceptionThrow#enabled=true,jdk.JavaExceptionThrow#stackTrace=true"
+                    jfrRecording += ",jdk.JavaErrorThrow#enabled=true,jdk.JavaErrorThrow#stackTrace=true"
+                }
+                vmArgs "-Drtxremix.benchmark.jfrPath=${jfrPath}",
+                       "-Drtxremix.profile.javaPhases=true",
+                       "-Drtxremix.profile.tracyJavaMaxDepth=${benchmarkTracyJavaMaxDepth.get()}",
+                       "-XX:FlightRecorderOptions=stackdepth=256",
+                       "-XX:StartFlightRecording=${jfrRecording}"
+            }
+            if (benchmarkQuickPlayWorld.isPresent()) {
+                programArgs "--quickPlaySingleplayer", benchmarkQuickPlayWorld.get()
+            }
+            if (project.hasProperty('mcUsername')) {
+                programArgs "--username", project.property('mcUsername')
+            }
+            // 图形预设仅对本次启动有效。
+            if (project.hasProperty('rtxPreset')) {
+                vmArgs "-Drtxremix.preset=${project.property('rtxPreset')}"
+            }
+            if (project.hasProperty('mcQuickPlayServer')) {
+                programArgs "--quickPlayMultiplayer", project.property('mcQuickPlayServer')
+            }
+            runDir '../../../run'
+        }
+    }
+}
+
+def fabricLoaderVersion = loaderState.loader.version
+
+configurations {
+    fabricTestRuntime {
+        extendsFrom testRuntimeClasspath
+    }
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:${minecraftVersion}"
+    mappings loom.officialMojangMappings()
+    modImplementation "net.fabricmc:fabric-loader:${fabricLoaderVersion}"
+
+    fabricTestRuntime "net.fabricmc:fabric-loader-junit:${fabricLoaderVersion}"
+}
+
+apply from: file('testing.gradle')

@@ -1,0 +1,464 @@
+/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+import javax.inject.Inject
+import org.apache.tools.ant.filters.ReplaceTokens
+import org.gradle.process.ExecOperations
+
+apply from: 'packaging/runtime-payload.gradle'
+
+interface RuntimeFetchServices {
+    @Inject
+    ExecOperations getExecOperations()
+}
+
+def targetState = gradle.ext.targetState
+def declaredLoaders = targetState.loaders.collect { loaderId, loader ->
+    loader + [id: loaderId]
+}
+def baseVersion = targetState.mod.version
+def minecraftVersion = targetState.minecraft.version
+def archProperty = providers.gradleProperty('arch').orNull
+def buildArches = resolveRuntimeArches(archProperty)
+def packageVariants = archProperty == null ? ['universal'] : buildArches
+def currentRuntimeArch = System.getProperty('os.arch') == 'aarch64' ? 'arm64' : 'win64'
+def runtimeArch = archProperty ?: currentRuntimeArch
+
+group = targetState.mod.group
+version = runtimePackageVersion(projectDir, baseVersion)
+def resolvedBuildVersion = version.toString()
+
+ext.sharedBuildArches = buildArches
+ext.sharedArchProperty = archProperty
+ext.sharedBuildVersion = resolvedBuildVersion
+
+def runtimeFetchServices = objects.newInstance(RuntimeFetchServices)
+def runtimeManifest = file('packman/remix-sdk.packman.xml')
+def packmanDirectory = file('packman')
+def fetchRuntimeSdkTasks = ['win64', 'arm64'].collectEntries { arch ->
+    def targetDir = file("remix-runtime/${arch}")
+    def taskName = arch == 'win64' ? 'fetchRuntimeSdkWin64' : 'fetchRuntimeSdkArm64'
+    [(arch): tasks.register(taskName) {
+        description = "Fetches the pinned ${arch} runtime when it is not staged"
+        group = 'build'
+        onlyIf {
+            !new File(targetDir, '.local-sdk-source').exists() && !targetDir.directory
+        }
+        doLast {
+            def projectXml = new groovy.xml.XmlParser().parse(runtimeManifest)
+            def dependency = projectXml.dependency.find {
+                it.attribute('name') == "remix-sdk-${arch}"
+            }
+            if (dependency == null) {
+                throw new GradleException(
+                        "Dependency 'remix-sdk-${arch}' not found in ${runtimeManifest}")
+            }
+            dependency.attributes()['linkPath'] = targetDir.absolutePath.replace('\\', '/')
+            def filtered = new Node(null, 'project', [toolsVersion: '7.6'])
+            filtered.append(dependency)
+            def temporaryManifest = File.createTempFile('.packman-fetch-', '.tmp.xml', projectDir)
+            try {
+                temporaryManifest.setText(
+                        groovy.xml.XmlUtil.serialize(filtered), 'UTF-8')
+                logger.lifecycle("Pulling remix-sdk-${arch} -> ${targetDir}")
+                runtimeFetchServices.execOperations.exec {
+                    workingDir packmanDirectory
+                    commandLine 'cmd', '/d', '/c',
+                            new File(packmanDirectory, 'packman.cmd').absolutePath,
+                            'pull', temporaryManifest.absolutePath, '-p', 'windows-x86_64'
+                }
+            } finally {
+                temporaryManifest.delete()
+            }
+        }
+    }]
+}
+
+def compileNativeTasks = [
+    win64: tasks.register('compileNativeWin64', Exec) {
+        description = 'Compiles remixbridge.dll for x64 (Windows x86_64)'
+        group = 'build'
+        workingDir file('rtxremix-java/native')
+        inputs.property 'llvmMingwHome', providers.environmentVariable('LLVM_MINGW_HOME').orElse('')
+        commandLine 'cmd', '/c',
+                file('rtxremix-java/native/build_native.bat').absolutePath, 'x64'
+        inputs.files file('rtxremix-java/native/build_native.bat'),
+                file('rtxremix-java/native/remixbridge.cpp'),
+                file('rtxremix-java/native/water_normals.cpp'),
+                file('rtxremix-java/native/water_normals.h'),
+                file('rtxremix-java/native/include/remix_c.h')
+        outputs.files file('build/native/win64/remixbridge.dll'),
+                file('build/native/win64/remixbridge.pdb')
+    },
+    arm64: tasks.register('compileNativeArm64', Exec) {
+        description = 'Compiles remixbridge.dll for arm64 (Windows ARM64, cross-compiled)'
+        group = 'build'
+        workingDir file('rtxremix-java/native')
+        commandLine 'cmd', '/c',
+                file('rtxremix-java/native/build_native.bat').absolutePath, 'arm64'
+        inputs.files file('rtxremix-java/native/build_native.bat'),
+                file('rtxremix-java/native/remixbridge.cpp'),
+                file('rtxremix-java/native/water_normals.cpp'),
+                file('rtxremix-java/native/water_normals.h'),
+                file('rtxremix-java/native/include/remix_c.h')
+        outputs.files file('build/native/arm64/remixbridge.dll'),
+                file('build/native/arm64/remixbridge.pdb')
+    }
+]
+
+def runtimeTexturesDir = 'remix-runtime/textures'
+def fetchRuntimeTexturesTask = tasks.register('fetchRuntimeTextures', Exec) {
+    description = 'Pulls the runtime textures pinned in packman/textures.packman.xml'
+    group = 'build setup'
+    def manifest = file('packman/textures.packman.xml')
+    inputs.file(manifest)
+    workingDir file('packman')
+    commandLine 'cmd', '/d', '/c', '.\\packman.cmd', 'pull', manifest.absolutePath
+    def legacyLink = file('packaging/textures').toPath()
+    def texturesDir = file(runtimeTexturesDir)
+    doFirst {
+        def noFollow = java.nio.file.LinkOption.NOFOLLOW_LINKS
+        if (java.nio.file.Files.exists(legacyLink, noFollow)
+                && java.nio.file.Files.readAttributes(
+                        legacyLink,
+                        java.nio.file.attribute.BasicFileAttributes,
+                        noFollow).isOther()) {
+            java.nio.file.Files.delete(legacyLink)
+            logger.lifecycle(
+                    'Removed the old runtime-textures junction at packaging/textures')
+        }
+    }
+    doLast {
+        def missing = runtimeTextureFiles.findAll { name ->
+            def texture = new File(texturesDir, name)
+            !texture.isFile() || texture.length() == 0
+        }
+        if (!missing.isEmpty()) {
+            def cache = texturesDir.exists()
+                    ? texturesDir.toPath().toRealPath().toString()
+                    : texturesDir.path
+            throw new GradleException(
+                    "The runtime textures at ${cache} are missing ${missing.join(', ')}. " +
+                    'Delete that folder and build again, and Packman downloads the package afresh.')
+        }
+    }
+}
+
+def syncRuntimeSdkTask = tasks.register('syncRuntimeSdk', Sync) {
+    dependsOn fetchRuntimeSdkTasks[runtimeArch], compileNativeTasks[runtimeArch]
+    doFirst {
+        if (!file("remix-runtime/${runtimeArch}").directory) {
+            throw new GradleException(
+                    "Remix SDK directory 'remix-runtime/${runtimeArch}' is missing. " +
+                    "Stage it with .\\tools\\rtx.bat sdk local --arch ${runtimeArch} --path <dir>.")
+        }
+    }
+    from("remix-runtime/${runtimeArch}") {
+        exclude 'remixbridge.dll', 'remixbridge.pdb'
+    }
+    from("build/native/${runtimeArch}") {
+        include 'remixbridge.dll', 'remixbridge.pdb'
+    }
+    into 'run/remix-sdk'
+}
+
+def copyRuntimeConfigTask = tasks.register('copyRuntimeConfig') {
+    def source = file('packaging/rtx.conf')
+    def target = file('run/rtx.conf')
+    inputs.file(source)
+    outputs.file(target)
+    doLast {
+        target.parentFile.mkdirs()
+        java.nio.file.Files.copy(
+                source.toPath(), target.toPath(),
+                java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+    }
+}
+
+def syncRuntimeTexturesTask = tasks.register('syncRuntimeTextures', Sync) {
+    dependsOn fetchRuntimeTexturesTask
+    from(runtimeTexturesDir) {
+        include runtimeTextureFiles
+    }
+    into 'run/textures'
+}
+
+def syncRuntimeRemixModsTask = tasks.register('syncRuntimeRemixMods', Sync) {
+    from 'packaging/rtx-remix'
+    into 'run/rtx-remix'
+    preserve {
+        include 'logs/**'
+        include 'captures/**'
+        include 'mods/**'
+        exclude 'mods/minecraft-logic/**'
+    }
+}
+
+tasks.register('setupRuntime') {
+    description = 'Syncs SDK, configs, textures, and Remix mods into run/ for local dev'
+    group = 'build'
+    dependsOn syncRuntimeSdkTask, copyRuntimeConfigTask, syncRuntimeTexturesTask,
+            syncRuntimeRemixModsTask
+}
+
+tasks.register('build') {
+    description = 'Builds every declared loader for the selected Minecraft target'
+    group = 'build'
+    dependsOn declaredLoaders.collect { "${it.projectPath}:build" }
+}
+
+tasks.register('test') {
+    description = 'Runs every declared loader test suite for the selected Minecraft target'
+    group = 'verification'
+    dependsOn declaredLoaders.collect { "${it.projectPath}:test" }
+}
+
+tasks.register('package') {
+    description = 'Builds and verifies every declared loader artifact for the selected Minecraft target'
+    group = 'build'
+    dependsOn declaredLoaders.collect { "${it.projectPath}:package" }
+}
+
+tasks.register('clean', Delete) {
+    delete layout.buildDirectory
+    dependsOn declaredLoaders.collect { "${it.projectPath}:clean" }
+}
+
+// 发行包、开发环境和基准测试共用固定版本的 Packman 资源。
+def releaseContentConfigFile = file('tools/config.json')
+def releaseContentConfig = new groovy.json.JsonSlurper().parse(releaseContentConfigFile)
+def materialsVersion = releaseContentConfig.resourcePack.version
+def worldVersion = releaseContentConfig.world.version
+def artPackDir = 'remix-runtime/art-pack'
+def worldDir = 'remix-runtime/world'
+def materialsDescription = 'LabPBR textures by NVIDIA for RTX Remix'
+
+def fetchReleaseContentTask = tasks.register('fetchReleaseContent') {
+    description = 'Pulls the pack and world pinned in tools/config.json into remix-runtime/'
+    group = 'build setup'
+    inputs.file(releaseContentConfigFile)
+    doFirst {
+        if (!(materialsVersion ==~ /\d+\.\d+\.\d+/) || !(worldVersion ==~ /v?\d+\.\d+\.\d+/)) {
+            throw new GradleException(
+                    "tools/config.json pins resourcePack.version '${materialsVersion}' and world.version " +
+                    "'${worldVersion}'. Installer-compatible versions must read 1.2.3 or v1.2.3.")
+        }
+    }
+    doLast {
+        def manifest = new Node(null, 'project', [toolsVersion: '7.6'])
+        [
+                [name: 'art-pack', link: artPackDir, pkg: releaseContentConfig.resourcePack.package,
+                        version: materialsVersion],
+                [name: 'world', link: worldDir,
+                        pkg: "rtx_remix_minecraft_world_${releaseContentConfig.world.name}",
+                        version: worldVersion],
+        ].each { pin ->
+            def dependency = new Node(manifest, 'dependency',
+                    [name: pin.name, linkPath: file(pin.link).absolutePath.replace('\\', '/')])
+            new Node(dependency, 'package', [name: pin.pkg, version: pin.version])
+        }
+        def temporaryManifest = File.createTempFile('.packman-fetch-', '.tmp.xml', projectDir)
+        try {
+            temporaryManifest.setText(groovy.xml.XmlUtil.serialize(manifest), 'UTF-8')
+            runtimeFetchServices.execOperations.exec {
+                workingDir packmanDirectory
+                commandLine 'cmd', '/d', '/c', '.\\packman.cmd', 'pull', temporaryManifest.absolutePath,
+                        '-p', 'windows-x86_64'
+            }
+        } finally {
+            temporaryManifest.delete()
+        }
+        [[dir: artPackDir, required: 'pack.mcmeta', what: 'pack'],
+         [dir: worldDir, required: 'world/level.dat', what: 'world']].each { pin ->
+            def root = file(pin.dir)
+            if (!new File(root, pin.required).isFile()) {
+                def cache = root.exists() ? root.toPath().toRealPath().toString() : root.path
+                throw new GradleException(
+                        "The ${pin.what} at ${cache} has no ${pin.required}. Delete it and build again.")
+            }
+        }
+    }
+}
+
+def materialsPackMetaTask = tasks.register('materialsPackMeta') {
+    description = 'Writes the pack.mcmeta carried by the Materials archive'
+    group = 'build'
+    dependsOn fetchReleaseContentTask
+    def source = file("${artPackDir}/pack.mcmeta")
+    def target = layout.buildDirectory.file('release-content/materials-meta/pack.mcmeta')
+    inputs.file(source)
+    inputs.property('description', materialsDescription)
+    outputs.file(target)
+    doLast {
+        def meta = new groovy.json.JsonSlurper().parse(source)
+        meta.pack.description = materialsDescription
+        def output = target.get().asFile
+        output.parentFile.mkdirs()
+        output.setText(
+                groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(meta)) + '\n',
+                'UTF-8')
+    }
+}
+
+def materialsArchiveTask = tasks.register('materialsArchive', Zip) {
+    description = 'Zips the pinned RTX Remix Materials resource pack'
+    group = 'build'
+    dependsOn fetchReleaseContentTask
+    from(materialsPackMetaTask)
+    from(artPackDir) {
+        exclude '.packman*'
+        exclude 'pack.mcmeta'
+        exclude 'README.txt'
+        exclude 'LICENSE.txt'
+    }
+    from('packaging/content/materials/README.txt') {
+        filter(ReplaceTokens, tokens: [VERSION: materialsVersion])
+    }
+    from('packaging/content/LICENSE-CC-BY-4.0.txt') {
+        rename { 'LICENSE.txt' }
+    }
+    archiveFileName.set("RTX-Remix-Materials-${materialsVersion}.zip")
+    destinationDirectory.set(layout.buildDirectory.dir('release-content'))
+    duplicatesStrategy = DuplicatesStrategy.FAIL
+    preserveFileTimestamps = false
+    reproducibleFileOrder = true
+}
+
+def worldArchiveTask = tasks.register('worldArchive', Zip) {
+    description = 'Zips the pinned RTX Remix Showcase World save'
+    group = 'build'
+    dependsOn fetchReleaseContentTask
+    from("${worldDir}/world") {
+        include 'DIM-1/**', 'DIM1/**', 'data/**', 'entities/**', 'poi/**', 'region/**', 'icon.png', 'level.dat'
+        into 'NVIDIA RTX Demo'
+    }
+    from('packaging/content/world/README.txt') {
+        filter(ReplaceTokens, tokens: [VERSION: worldVersion])
+        into 'NVIDIA RTX Demo'
+    }
+    from('packaging/content/LICENSE-CC-BY-4.0.txt') {
+        rename { 'LICENSE.txt' }
+        into 'NVIDIA RTX Demo'
+    }
+    archiveFileName.set("RTX-Remix-Showcase-World-${worldVersion}.zip")
+    destinationDirectory.set(layout.buildDirectory.dir('release-content'))
+    duplicatesStrategy = DuplicatesStrategy.FAIL
+    preserveFileTimestamps = false
+    reproducibleFileOrder = true
+}
+
+def loaderArchives = declaredLoaders.collectEntries { loader ->
+    [(loader.id): packageVariants.collectEntries { variant ->
+        [(variant): layout.projectDirectory.file(
+                "${loader.module}/build/distributions/" +
+                runtimeArtifactFileName(
+                        loader.packagedArtifact.pattern,
+                        baseVersion,
+                        targetState.minecraft.version,
+                        variant))]
+    }]
+}
+def installerThinArchives = declaredLoaders.collectEntries { loader ->
+    [(loader.id): layout.projectDirectory.file(
+            "${loader.module}/build/installer-components/" +
+            "${targetState.mod.id}-${baseVersion}-mc${targetState.minecraft.version}-" +
+            "${loader.id}-thin.jar")]
+}
+def stageReleaseArchiveTask = tasks.register('stageReleaseArchive', Sync) {
+    description = 'Stages loader components, shared runtimes, release content, and installer'
+    group = 'build'
+    dependsOn declaredLoaders.collect { "${it.projectPath}:verifyInstallerThinJar" }
+    dependsOn fetchRuntimeSdkTasks.values(), compileNativeTasks.values(), fetchRuntimeTexturesTask
+    inputs.files(supportedRuntimeArches.collect { file("remix-runtime/${it}/.local-sdk-source") })
+            .withPropertyName('runtimeSourceMarkers')
+            .optional()
+    doFirst {
+        checkRuntimeSourceHomogeneity(projectDir, supportedRuntimeArches)
+    }
+    into layout.buildDirectory.dir('release')
+    duplicatesStrategy = DuplicatesStrategy.FAIL
+    declaredLoaders.each { loader ->
+        from(installerThinArchives[loader.id]) {
+            into "components/${loader.id}"
+        }
+    }
+    into('runtime') {
+        with runtimePayloadSpec(projectDir, supportedRuntimeArches)
+    }
+    from(materialsArchiveTask) {
+        into 'resourcepacks'
+    }
+    from(worldArchiveTask) {
+        into 'saves'
+    }
+    from 'packaging/install.bat', 'packaging/installer.ps1',
+            'packaging/migrate_resource_packs.ps1', 'packaging/INSTALLER_REFERENCE.md'
+    from 'project-state.json'
+    from('packaging/INSTALL.md') {
+        rename { 'README.md' }
+    }
+    from 'LICENSE', 'NOTICE', 'THIRD_PARTY_NOTICES.md'
+    from('packaging/licenses') {
+        into 'packaging/licenses'
+    }
+    doLast {
+        verifyRuntimePayloadDirectory(
+                layout.buildDirectory.dir('release/runtime').get().asFile,
+                projectDir,
+                supportedRuntimeArches)
+    }
+}
+
+// 本地向导跨版本共享同一份原生运行时，不需要示例世界和可选材质包。
+tasks.register('stageWindowsRuntime', Sync) {
+    group = 'build'
+    dependsOn fetchRuntimeSdkTasks[runtimeArch], compileNativeTasks[runtimeArch], fetchRuntimeTexturesTask
+    into layout.buildDirectory.dir("installer-runtime/$runtimeArch")
+    with runtimePayloadSpec(projectDir, [runtimeArch])
+    duplicatesStrategy = DuplicatesStrategy.FAIL
+    doLast {
+        verifyRuntimePayloadDirectory(destinationDir, projectDir, [runtimeArch])
+    }
+}
+
+def releaseArchiveTask = tasks.register('releaseArchive', Zip) {
+    description = 'Builds the complete multi-loader installer bundle'
+    group = 'build'
+    dependsOn stageReleaseArchiveTask
+    from(stageReleaseArchiveTask)
+    archiveBaseName.set("rtx-remix-renderer-mc${minecraftVersion}")
+    archiveVersion.set(baseVersion)
+    archiveClassifier.set('installer')
+    destinationDirectory.set(layout.buildDirectory.dir('distributions'))
+    duplicatesStrategy = DuplicatesStrategy.FAIL
+    preserveFileTimestamps = false
+    reproducibleFileOrder = true
+}
+
+def stageReleaseAssetsTask = tasks.register('stageReleaseAssets', Sync) {
+    description = 'Stages the files published by a GitHub release'
+    group = 'build'
+    // 各加载器均须完成编译、测试和资源清单验证后才能发布。
+    dependsOn declaredLoaders.collect { it.gradle['package'] }
+    into layout.buildDirectory.dir('release-assets')
+    duplicatesStrategy = DuplicatesStrategy.FAIL
+    declaredLoaders.each { loader ->
+        packageVariants.each { variant ->
+            from(loaderArchives[loader.id][variant])
+        }
+    }
+    from(materialsArchiveTask)
+    from(worldArchiveTask)
+    from(releaseArchiveTask)
+}
+
+gradle.taskGraph.whenReady { graph ->
+    if (archProperty && [stageReleaseArchiveTask, releaseArchiveTask, stageReleaseAssetsTask].any { graph.hasTask(it.get()) }) {
+        throw new GradleException(
+                "The installer release is always universal and cannot be built with -Parch=${archProperty}. " +
+                "Omit -Parch for releaseArchive/stageReleaseArchive/stageReleaseAssets, or use package " +
+                "with -Parch=${archProperty} to build standalone architecture-specific JARs.")
+    }
+}

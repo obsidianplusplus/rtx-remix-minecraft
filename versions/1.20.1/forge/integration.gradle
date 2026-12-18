@@ -1,0 +1,145 @@
+// SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+// SPDX-License-Identifier: Apache-2.0
+
+def isNarrowedArchBuild = archProperty != null
+logger.lifecycle("Package runtime arches: ${buildArches.join(', ')}" +
+        (isNarrowedArchBuild ? ' (single-architecture artifact)' : ' (universal artifact)'))
+
+minecraft {
+    mappings channel: 'official', version: minecraftVersion
+    accessTransformer = new File(adapterRoot, 'src/main/resources/META-INF/accesstransformer.cfg')
+    runs {
+        configureEach {
+            workingDirectory rootProject.file('run')
+        }
+        client {
+            mods {
+                rtx_remix_renderer {
+                    source sourceSets.main
+                }
+            }
+        }
+    }
+}
+
+mixin {
+    add sourceSets.main, 'rtx-remix-renderer-refmap.json'
+    config 'rtx-remix-renderer.mixins.json'
+    config 'rtx-remix-renderer.vanilla-section.mixins.json'
+    config 'rtx-remix-renderer.forge.mixins.json'
+    config 'rtx-remix-renderer.forge-quick-play.mixins.json'
+}
+
+repositories {
+    maven {
+        name = 'MinecraftForge'
+        url = 'https://maven.minecraftforge.net/'
+    }
+}
+
+dependencies {
+    minecraft "net.minecraftforge:forge:${minecraftVersion}-${forgeVersion}"
+    implementation jarJar('io.github.llamalad7:mixinextras-forge:0.4.1') {
+        jarJar.ranged(it, '[0.4.1,0.5)')
+    }
+    compileOnly 'io.github.llamalad7:mixinextras-common:0.4.1'
+    annotationProcessor 'org.spongepowered:mixin:0.8.7'
+    annotationProcessor 'io.github.llamalad7:mixinextras-common:0.4.1'
+    annotationProcessor 'org.spongepowered:mixin:0.8.7:processor'
+    testRuntimeOnly 'io.github.llamalad7:mixinextras-common:0.4.1'
+}
+
+test {
+    exclude '**/RemixBlockDamagePassTest.class'
+    exclude '**/BlockLightRuleManagerTest.class'
+}
+
+jar {
+    manifest {
+        attributes(
+            'Implementation-Title': 'RTX Remix for Minecraft (Forge)',
+            'Implementation-Version': resolvedBuildVersion,
+            'MixinConfigs': 'rtx-remix-renderer.mixins.json,'
+                    + 'rtx-remix-renderer.vanilla-section.mixins.json,'
+                    + 'rtx-remix-renderer.forge.mixins.json,'
+                    + 'rtx-remix-renderer.forge-quick-play.mixins.json'
+        )
+    }
+}
+
+tasks.named('jarJar') {
+    from(rootProject.file('LICENSE')) {
+        into 'META-INF'
+    }
+    from(rootProject.file('NOTICE')) {
+        into 'META-INF'
+    }
+    from(rootProject.file('THIRD_PARTY_NOTICES.md')) {
+        into 'META-INF'
+    }
+}
+
+verifyPackageJarTasks.each { packageArch, verifyTask ->
+    verifyTask.configure {
+        doLast {
+            File archive = packageJarArchives[packageArch].get().asFile
+
+            def zip = new java.util.zip.ZipFile(archive)
+            try {
+                def entries = zip.entries().toList()*.name
+                if (!entries.contains('META-INF/jarjar/metadata.json')) {
+                    throw new GradleException('Forge 发行包缺少 JarJar 元数据')
+                }
+                if (!entries.any {
+                    it.startsWith('META-INF/jarjar/mixinextras-forge-') && it.endsWith('.jar')
+                }) {
+                    throw new GradleException('Forge 发行包缺少嵌套的 MixinExtras 运行库')
+                }
+                [
+                    'META-INF/LICENSE',
+                    'META-INF/NOTICE',
+                    'META-INF/THIRD_PARTY_NOTICES.md'
+                ].each { name ->
+                    if (!entries.contains(name)) {
+                        throw new GradleException("Forge 发行包缺少 ${name}")
+                    }
+                }
+
+                [
+                    'rtx-remix-renderer.mixins.json',
+                    'rtx-remix-renderer.vanilla-section.mixins.json',
+                    'rtx-remix-renderer.forge.mixins.json'
+                ].each { name ->
+                    def entry = zip.getEntry(name)
+                    if (entry == null) {
+                        throw new GradleException("Forge 发行包缺少 ${name}")
+                    }
+                    String config = zip.getInputStream(entry).getText('UTF-8')
+                    if (!config.contains('"rtx-remix-renderer-refmap.json"')) {
+                        throw new GradleException("${name} 未引用 Forge 47 的 SRG 映射表")
+                    }
+                    if (config.contains('"WindowMixin"')) {
+                        throw new GradleException("${name} 不得在 Forge 早期显示阶段应用 WindowMixin")
+                    }
+                }
+
+                def refmap = zip.getEntry('rtx-remix-renderer-refmap.json')
+                if (refmap == null || !zip.getInputStream(refmap).getText('UTF-8').contains('m_91383_')) {
+                    throw new GradleException('Forge 47 发行包缺少有效的 SRG 方法映射')
+                }
+                def entry = zip.getEntry('com/nvidia/rtxremix/forge/ForgeClientBootstrap.class')
+                String constantPool = new String(zip.getInputStream(entry).bytes,
+                        java.nio.charset.StandardCharsets.ISO_8859_1)
+                if (!constantPool.contains('m_91087_')) {
+                    throw new GradleException('Forge 47 发行包尚未把 Minecraft.getInstance 转成 SRG 名称')
+                }
+            } finally {
+                zip.close()
+            }
+        }
+    }
+}
+
+tasks.named('build') {
+    dependsOn 'jarJar'
+}

@@ -1,0 +1,5 @@
+// SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+// SPDX-License-Identifier: Apache-2.0
+
+// 两个补丁版本共享接口，构建时分别使用各自的游戏包和映射。
+apply from: rootProject.file('versions/1.20.4/minecraft/sources.gradle')
