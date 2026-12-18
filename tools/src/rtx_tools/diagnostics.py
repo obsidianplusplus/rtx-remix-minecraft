@@ -14,7 +14,8 @@ from pathlib import Path
 from ._diag_win32 import ProcessInfo, Win32, WindowInfo
 from .benchmark import util
 
-_GAME_TITLE = re.compile(r"^Minecraft\*? 1\.")
+# 匹配 1.21、1.21.1 和 26.4.1 等版本，保留模组标记和版本后的游戏状态文字。
+_GAME_TITLE = re.compile(r"^Minecraft(?: (?:Neo)?Forge)?\*? [0-9]+\.[0-9]+(?:\.[0-9]+)?(?=$|[\s+-])")
 # 完整转储包含游戏全部内存，其中也包括当前账号的会话令牌。
 DUMP_PRIVACY_NOTE = (
     "  native.dmp holds the game's memory, including your signed-in Minecraft session: do not share it publicly."

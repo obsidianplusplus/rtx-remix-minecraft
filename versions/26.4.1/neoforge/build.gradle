@@ -1,0 +1,27 @@
+// SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+// SPDX-License-Identifier: Apache-2.0
+
+plugins {
+    id 'java'
+}
+
+apply from: rootProject.file('gradle/loader-module.gradle')
+apply from: rootProject.file('versions/26.4.1/minecraft/sources.gradle')
+
+repositories {
+    maven {
+        url = 'https://maven.neoforged.net/releases/'
+        content {
+            includeGroup 'net.neoforged'
+            includeGroup 'net.neoforged.fancymodloader'
+            includeGroup 'net.fabricmc'
+        }
+    }
+}
+
+// 只依赖启动器安装的 FML 接口，MixinExtras 由 NeoForge 自带。
+dependencies {
+    implementation "net.neoforged.fancymodloader:loader:${loaderState.fmlVersion}@jar"
+    implementation 'net.neoforged:mergetool:2.0.7:api@jar'
+    implementation 'org.apache.maven:maven-artifact:3.10.0@jar'
+}

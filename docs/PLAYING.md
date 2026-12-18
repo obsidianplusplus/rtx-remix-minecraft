@@ -9,7 +9,7 @@ install Java, a mod loader, or the RTX Remix runtime yourself.
 ## What You Need
 
 - Windows 10 or 11, x64 or ARM64.
-- A [supported Minecraft Java Edition version](WINDOWS_ZH.md) on a Microsoft account that owns the game.
+- A [supported Minecraft Java Edition version](WINDOWS.md) on a Microsoft account that owns the game.
 - A GeForce RTX 30-series or newer GPU with NVIDIA driver 616.92 or newer.
 - About 5 GB of free disk space while installing, for the downloaded archive,
   the game, Java, and the unpacked runtime. About 3 GB stays in use afterwards.
@@ -19,6 +19,9 @@ install Java, a mod loader, or the RTX Remix runtime yourself.
 The installer sets up Java 25, your choice of Fabric Loader, Forge, or
 NeoForge, and the RTX Remix runtime. Fabric API is unnecessary for this mod.
 The installer leaves any existing Fabric API files in place.
+The official launcher, Prism and manual installations all use **Java 25**.
+Check the [9 game versions and 19 loader combinations](WINDOWS.md#game-versions-and-loaders)
+before choosing your installation.
 
 ## Before You Start
 
@@ -31,12 +34,13 @@ and there are bugs yet to be found. Two things to know before a long session:
 
 - **Other mods.** It has had limited testing alongside other mods, and mods
   that change rendering or chunk loading are likely to conflict with it.
-- **Scope.** Compatibility varies by [game and loader](WINDOWS_ZH.md). Blocks, mobs,
+- **Scope.** Compatibility varies by [game and loader](WINDOWS.md). Blocks, mobs,
   dimensions, and situations the showcase never reaches have had less care,
   and some will look wrong or run slowly.
 
-When something breaks, [report it](#reporting-a-bug); that is how it gets
-fixed.
+For **Minecraft 26.4.1**, start with a separate test world. The three loader
+builds are in beta. Review [what is included](WINDOWS.md#minecraft-2641-beta)
+before moving an existing setup. If something breaks, [report it](#reporting-a-bug).
 
 ## Download
 
@@ -102,8 +106,8 @@ Either launcher uses the Microsoft account that owns your copy of the game.
    Microsoft.
 8. Start the profile or Prism instance shown when the installation finished.
    An existing official launcher profile keeps its name.
-9. Open Singleplayer and choose **NVIDIA RTX Demo** if you installed the
-   showcase world, or open a world of your own.
+9. Create a single-player test world. If you installed a compatible copy of
+   the showcase world, you can also choose **NVIDIA RTX Demo**.
 
 ### Installing Without The Installer
 
@@ -112,8 +116,7 @@ standalone universal JAR matching your Minecraft version and loader on the
 [Releases page](https://github.com/obsidianplusplus/rtx-remix-minecraft/releases).
 The component JARs inside the installer bundle require assembly by the wizard.
 
-The following combinations are among those in this checkout.
-See the [complete Windows table](WINDOWS_ZH.md) for all available targets.
+Install one of the following loaders for your exact game version.
 
 | Minecraft | Fabric Loader | Forge | NeoForge |
 | --- | --- | --- | --- |
@@ -125,6 +128,7 @@ See the [complete Windows table](WINDOWS_ZH.md) for all available targets.
 | 1.21 | 0.20.1 | 51.0.33 | 21.0.167 |
 | 1.21.1 | 0.20.1 | 52.1.20 | 21.1.265 |
 | 1.21.4 | 0.20.1 | Unavailable | Unavailable |
+| 26.4.1 (beta) | 0.20.1 | 68.0.0 | 26.4.1.0-beta |
 
 Fabric Loader alone is sufficient. Mods whose models rely exclusively on the
 Fabric Renderer API may render incorrectly in RTX Remix.
@@ -133,15 +137,17 @@ Fabric Renderer API may render incorrectly in RTX Remix.
    into the instance's `mods\` folder.
    It carries both native architectures plus the runtime textures and unpacks
    the architecture this machine needs into the game folder on first launch.
-2. Copy RTX Remix Materials, `RTX-Remix-Materials-<version>.zip`, into the
+2. If compatible, copy the optional RTX Remix Materials pack,
+   `RTX-Remix-Materials-<version>.zip`, into the
    instance's `resourcepacks\` folder without extracting it, start the game,
    and turn it on in Options, Resource Packs.
-3. Extract RTX Remix Showcase World, `RTX-Remix-Showcase-World-<version>.zip`,
+3. If compatible, extract the optional showcase world, `RTX-Remix-Showcase-World-<version>.zip`,
    into the instance's `saves\` folder, so that `saves\` holds the
    `NVIDIA RTX Demo` folder.
-4. Optionally give the instance the JVM arguments the installer would set:
-   a 2 GB heap with G1GC, listed as `RECOMMENDED_JVM_ARGS` in
-   [`packaging/installer.ps1`](../packaging/installer.ps1).
+4. For 26.4.1, keep the launcher's JVM defaults or your existing settings.
+   The official launcher wizard preserves these. For the listed 1.20.x and
+   1.21.x targets, the optional 2 GB heap and G1GC arguments appear under
+   `RECOMMENDED_JVM_ARGS` in [`packaging/installer.ps1`](../packaging/installer.ps1).
 
 Upgrade, Repair, and Uninstall do not know about a manual install. To update,
 replace the JAR and the pack. To remove the mod, delete the JAR and the files
@@ -159,14 +165,28 @@ Once you are in a world, the renderer compiles shaders and draws nothing until
 it finishes. A dark, flat, or half-built scene right after is expected. Let it
 settle before judging the picture.
 
-RTX Remix Materials is the look the renderer was made for. Without it, the
-baseline PBR textures inside the mod JAR give vanilla's textures simpler
-materials. Packs you turn on above RTX Remix Materials override it, and every
-pack overrides the built-in baseline.
+On 1.21.1, the mod includes baseline PBR textures. RTX Remix Materials
+overrides these, and packs higher in the list take priority. The 26.4.1 beta
+uses the current game atlas and compatible resource packs. It omits the old
+baseline textures.
 
 ## Check It Worked
 
-Type `/rtx status` in chat. The Chinese status report should include these lines.
+Type `/rtx status` in chat. Compare the picture with `/rtx off` and `/rtx on`.
+
+**26.4.1 beta.** The single-line Chinese report starts with `RTX Remix 26.4.1`.
+After initialization it lists chunks (`区块`), terrain pages (`地形页`),
+entity draws (`实体绘制`) and path-traced frames with terrain (`含地形的光追帧`). Check the
+last count twice to see whether new frames are being submitted. The picture
+stays vanilla until the first terrain pages are ready.
+
+On Windows, Default selects OpenGL. Manually selecting Vulkan keeps vanilla
+rendering. To enable RTX, choose Default or OpenGL and restart Minecraft.
+Launchers with a game arguments field can also use `--graphicsBackend OPENGL`
+there. Do not put it in JVM arguments. After an initialization failure,
+address the reported cause and restart the game.
+
+**1.21.1.** The Chinese status report should include these lines.
 
 ```text
   渲染器：已初始化
@@ -174,11 +194,15 @@ Type `/rtx status` in chat. The Chinese status report should include these lines
 ```
 
 These mean the renderer initialized and the SDK is available. The `总开关`
-line tells you whether RTX rendering is enabled. For a direct comparison,
-press `F8` to toggle path tracing, or type
-`/rtx off`, look around, then `/rtx on`.
+line tells you whether RTX rendering is enabled. F8 also toggles path
+tracing on this version.
 
 ## Settings
+
+The following menu and hotkey instructions describe 1.21.1. The 26.4.1
+beta opens native graphics settings with `/rtx settings`. Alt+X toggles the
+developer menu. The mod's settings screen, F8 toggle and camera path
+commands are unavailable on this version.
 
 The mod's own settings screen is in **Options**, then **RTX Remix Settings...**.
 Its pages cover distance and framerate, sky and clouds, lighting, and
@@ -198,6 +222,9 @@ until you choose **Never Show This Again** in it. It holds input the same way,
 so the title screen ignores clicks until you close the guide or press Alt+X.
 
 ## Multiplayer
+
+The 26.4.1 beta handles its four commands locally. It has no Copper Beacon
+registration or zone editing commands. The following examples apply to 1.21.1.
 
 Path tracing runs entirely on your own machine, and the `/rtx` commands and
 keys change only what you see. The Copper Beacon is a real block, though: to
@@ -225,8 +252,8 @@ checkboxes, both on by default:
   `remix-dxvk.log`.
 
 Closing the guide keeps the boxes as they are, so uncheck either one there to
-turn it off. You can change both at any time in the Permissions tab of the
-**RTX Remix Graphics Settings** menu.
+turn it off. On versions with the **RTX Remix Graphics Settings** menu,
+you can also change both in its Permissions tab.
 
 Crash data waits under `rtx-remix\logs\.sentry-native\` in the game folder
 until it is sent, and is deleted after a successful upload. With technical crash
@@ -245,13 +272,14 @@ has the details.
 |---|---|
 | The scene is dark, flat, or half-built on first entering a world | Wait for shader compilation to settle before judging the picture. |
 | The first launch looks frozen before the window appears | The runtime may be unpacking after an install, update, or runtime restore. Hard drives take longer than SSDs. |
+| 26.4.1 shows vanilla graphics after `/rtx on` | Check `/rtx status` for a backend or initialization error. Restore OpenGL, restart and check `logs\latest.log`. If initialization succeeded, check whether the terrain page count increases. |
 | Blocks look flat or plastic, like paper cutouts | Check that RTX Remix Materials is on in Options, Resource Packs; run `install.bat` again with it ticked to add it. Then disable other resource packs to check whether one overrides its textures or sidecars. |
 | The game closes during startup, and `latest.log` says `NVIDIA driver is below the minimum supported by RTX Remix; closing Minecraft` | Update your NVIDIA driver from the NVIDIA app or <https://www.nvidia.com/en-us/drivers/>, then relaunch. The mod closes Minecraft when the driver is too old for the runtime. |
 | `/rtx status` reports `渲染器：未初始化` | Look for `Failed to initialize RTX Remix renderer` in `logs\latest.log` and read the error that follows. If it names a conf file, check that file. Include the logs when reporting the failure. |
 | On a laptop: the game runs but looks like ordinary Minecraft, or is extremely slow | The display is being driven by the built-in graphics chip. In Windows Settings, Display, Graphics, add `javaw.exe` and set it to High performance, then relaunch. |
 | Windows SmartScreen warns about the Prism Launcher download | Prism Launcher is open-source and is not signed by Microsoft. Choose More info, then Run anyway. You can also install it yourself from <https://prismlauncher.org>, start Prism once, then re-run `install.bat`, which detects it. |
 | The installer does not find your Prism Launcher, such as a portable copy | At the launcher question, choose Use a Prism I already have and enter the folder holding `prismlauncher.exe`. Later runs remember that Prism. |
-| Very choppy at a high render distance | Lower Minecraft's render distance, or pick a lower tier in Options, RTX Remix Settings, RTX Remix Graphics Settings. |
+| Very choppy at a high render distance | Lower Minecraft's render distance. On 1.21.1 you can also pick a lower tier in Options, RTX Remix Settings, RTX Remix Graphics Settings. |
 | The game will not start at all | Launch the profile or instance shown by the installer. Check the Minecraft version and loader against the table above and confirm the profile uses Java 25 for your Windows architecture. |
 | A crash, a black screen, or wrong rendering with other mods installed | Remove the other mods and try again. Mods that change rendering or chunk loading are the likely conflict. If one mod turns out to be the cause, say which in your report. |
 

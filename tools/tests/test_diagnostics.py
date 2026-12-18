@@ -62,6 +62,35 @@ def test_window_title_is_case_sensitive_and_last_matching_window_wins(native):
     assert diagnostics.find_game_window(native) == WindowInfo(2, 20, "Minecraft* 1.21.1")
 
 
+@pytest.mark.parametrize(
+    "title",
+    [
+        "Minecraft 1.21",
+        "Minecraft 26.4.1",
+        "Minecraft* 26.4.1 - 单人游戏",
+        "Minecraft NeoForge* 26.4.1 - 单人游戏",
+        "Minecraft Forge* 26.4.1",
+    ],
+)
+def test_versioned_game_window_takes_priority_over_larger_java_process(native, title):
+    game = ProcessInfo(42, Path("jdk/bin/javaw.exe"), 100)
+    other = ProcessInfo(51, Path("jdk/bin/java.exe"), 900)
+    window = WindowInfo(7, game.pid, title)
+    native.visible_windows.return_value = [window, WindowInfo(8, other.pid, "Minecraft Launcher")]
+    native.process_ids.return_value = [game.pid, other.pid]
+    native.process.side_effect = {game.pid: game, other.pid: other}.get
+
+    assert diagnostics.find_game_window(native, require_java=True) == window
+    assert diagnostics.select_process(native) == game
+    native.process_ids.assert_not_called()
+
+
+@pytest.mark.parametrize("title", ["Minecraft 26.", "Minecraft 26.4.1notes", "Minecraft Launcher 26.4.1"])
+def test_game_title_requires_a_version_after_the_game_name(native, title):
+    native.visible_windows.return_value = [WindowInfo(1, 10, title)]
+    assert diagnostics.find_game_window(native) is None
+
+
 def test_focus_window_requires_java_owner(native):
     native.visible_windows.return_value = [
         WindowInfo(1, 10, "Minecraft 1.21.1"),

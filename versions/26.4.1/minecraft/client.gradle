@@ -1,0 +1,109 @@
+// SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+// SPDX-License-Identifier: Apache-2.0
+
+import groovy.json.JsonSlurper
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
+import java.security.MessageDigest
+
+def game = gradle.ext.targetState.minecraft
+def clientDir = rootProject.layout.buildDirectory.dir("verified-client/${game.version}")
+def launcher = providers.environmentVariable('APPDATA').map { new File(it, '.minecraft') }
+def offline = gradle.startParameter.offline
+
+// 只读取官方启动器已有的文件。未安装游戏的构建机使用相同清单和哈希从 Mojang 获取。
+def verifyFile = { File candidate, String expected ->
+    if (!candidate.isFile()) return false
+    def digest = MessageDigest.getInstance('SHA-1')
+    candidate.eachByte(65536) { byte[] block, int count -> digest.update(block, 0, count) }
+    digest.digest().encodeHex().toString() == expected
+}
+
+def prepare = {
+    group = 'build setup'
+    description = '校验 26.4.1 原版客户端和 Windows 依赖，仅用于编译和测试。'
+    inputs.property 'versionManifestSha1', game.versionManifestSha1
+    inputs.property 'clientSha1', game.clientSha1
+    outputs.dir clientDir
+    doLast {
+        File destination = clientDir.get().asFile
+        Files.createDirectories(destination.toPath())
+        def expected = [] as Set
+        def stage = { String relative, String url, String sha1 ->
+            File target = new File(destination, new File(relative).name)
+            if (!expected.add(target.name)) {
+                throw new GradleException("客户端依赖文件名冲突：${target.name}")
+            }
+            if (verifyFile(target, sha1)) return target
+            File installed = launcher.present ? new File(launcher.get(), relative) : null
+            File temp = File.createTempFile('verify-', '.part', destination)
+            try {
+                if (installed && verifyFile(installed, sha1)) {
+                    Files.copy(installed.toPath(), temp.toPath(), StandardCopyOption.REPLACE_EXISTING)
+                } else {
+                    if (offline) {
+                        throw new GradleException("离线模式下缺少已校验的 ${relative}，请先安装 Minecraft ${game.version} 或联网构建。")
+                    }
+                    def connection = new URI(url).toURL().openConnection()
+                    connection.connectTimeout = 15000
+                    connection.readTimeout = 60000
+                    connection.inputStream.withCloseable { stream ->
+                        Files.copy(stream, temp.toPath(), StandardCopyOption.REPLACE_EXISTING)
+                    }
+                }
+                if (!verifyFile(temp, sha1)) {
+                    throw new GradleException("Mojang 文件校验失败：${target.name}，预期 SHA-1 为 ${sha1}")
+                }
+                Files.move(temp.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING)
+                return target
+            } finally {
+                Files.deleteIfExists(temp.toPath())
+            }
+        }
+
+        String version = game.version
+        File metadata = stage("versions/${version}/${version}.json",
+                "https://piston-meta.mojang.com/v1/packages/${game.versionManifestSha1}/${version}.json",
+                game.versionManifestSha1)
+        def manifest = new JsonSlurper().parse(metadata)
+        if (manifest.id != version || manifest.javaVersion.majorVersion != game.javaTarget ||
+                manifest.downloads.client.sha1 != game.clientSha1) {
+            throw new GradleException("Minecraft ${version} 的版本清单与项目锁定值不一致。")
+        }
+        stage("versions/${version}/${version}.jar", manifest.downloads.client.url, game.clientSha1)
+        manifest.libraries.each { library ->
+            // 此版本清单只有按操作系统区分的允许规则，遇到新规则时停止并要求重新核对。
+            if (library.rules && !library.rules.every { it.action == 'allow' && it.os?.name }) {
+                throw new GradleException("无法确定 ${library.name} 的平台限制。")
+            }
+            if (!library.rules || library.rules.any { it.os.name == 'windows' }) {
+                def artifact = library.downloads.artifact
+                stage("libraries/${artifact.path}", artifact.url, artifact.sha1)
+            }
+        }
+        if (destination.listFiles().any { it.name.endsWith('.jar') && !expected.contains(it.name) }) {
+            throw new GradleException("发现清单外的客户端依赖，请清理 ${destination} 后重试。")
+        }
+    }
+}
+
+// 同一版本的三个加载器共用一份已校验的客户端。原版和加载器只在编译、测试时使用。
+def prepareClient = rootProject.tasks.names.contains('prepareMinecraftClient')
+        ? rootProject.tasks.named('prepareMinecraftClient')
+        : rootProject.tasks.register('prepareMinecraftClient', prepare)
+dependencies {
+    implementation files(fileTree(clientDir) { include '*.jar' }).builtBy(prepareClient)
+    implementation "${loaderState.mixin}@jar"
+    implementation "org.ow2.asm:asm-util:${loaderState.asmVersion}"
+    implementation "org.ow2.asm:asm-commons:${loaderState.asmVersion}"
+    // 三个加载器均随附对应版本的 MixinExtras，编译期使用其公共接口。
+    compileOnly "io.github.llamalad7:mixinextras-common:${loaderState.mixinExtrasVersion}@jar"
+    compileOnly 'org.jetbrains:annotations:26.1.0'
+}
+
+tasks.withType(JavaCompile).configureEach {
+    // Gradle 8.11 的增量分析器不能解析 Java 25 字节码，改用工具链中的 javac 完整编译。
+    options.incremental = false
+    options.fork = true
+    options.compilerArgs += ['-proc:none']
+}

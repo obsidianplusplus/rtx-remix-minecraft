@@ -1,0 +1,38 @@
+// SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+// SPDX-License-Identifier: Apache-2.0
+
+plugins {
+    id 'java'
+}
+
+apply from: rootProject.file('gradle/loader-module.gradle')
+apply from: rootProject.file('versions/26.4.1/minecraft/sources.gradle')
+
+repositories {
+    maven {
+        url = 'https://maven.minecraftforge.net/'
+        content {
+            includeGroup 'net.minecraftforge'
+            includeGroup 'org.spongepowered'
+        }
+    }
+}
+
+// 只引入正式安装器使用的加载器接口，游戏类来自共享的无混淆客户端。
+def release = "${minecraftVersion}-${loaderState.loader.version}"
+dependencies {
+    implementation "net.minecraftforge:javafmllanguage:${release}@jar"
+    implementation "net.minecraftforge:fmlcore:${release}@jar"
+    implementation "net.minecraftforge:fmlloader:${release}@jar"
+    implementation "net.minecraftforge:forgespi:${loaderState.forgeSpiVersion}@jar"
+    implementation 'net.minecraftforge:mergetool-api:1.0@jar'
+    implementation 'org.apache.maven:maven-artifact:3.8.8@jar'
+}
+
+jar {
+    manifest {
+        attributes(
+                'Implementation-Version': resolvedBuildVersion,
+                'MixinConfigs': 'rtx-remix-renderer.mixins.json')
+    }
+}

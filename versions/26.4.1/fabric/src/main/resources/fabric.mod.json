@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "id": "rtx-remix-renderer",
+  "version": "${version}",
+  "name": "RTX Remix for Minecraft",
+  "description": "Minecraft Java 26.4.1 的实验性 RTX Remix 光追适配。需要 Windows、Java 25 和 OpenGL。输入 /rtx status 查看状态。非 Minecraft 官方产品。",
+  "authors": [
+    "NVIDIA"
+  ],
+  "contact": {
+    "homepage": "https://github.com/obsidianplusplus/rtx-remix-minecraft",
+    "sources": "https://github.com/obsidianplusplus/rtx-remix-minecraft",
+    "issues": "https://github.com/obsidianplusplus/rtx-remix-minecraft/issues"
+  },
+  "license": "Apache-2.0",
+  "environment": "*",
+  "entrypoints": {
+    "client": [
+      "com.nvidia.rtxremix.fabric.RtxRemixClient"
+    ]
+  },
+  "mixins": [
+    "rtx-remix-renderer.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": "${loaderVersionRange}",
+    "minecraft": "${minecraftVersion}",
+    "java": ">=${javaTarget}"
+  }
+}

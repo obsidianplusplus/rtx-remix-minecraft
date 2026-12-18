@@ -56,6 +56,8 @@ pluginManagement {
     plugins {
         selectedLoaders.values()
                 .toList()
+                // 内置 Java 插件使用 Gradle 包装器的版本，无须向插件仓库解析。
+                .findAll { it.gradlePlugin.id != 'java' }
                 .unique { it.gradlePlugin.id }
                 .each { loader ->
             id loader.gradlePlugin.id version loader.gradlePlugin.version

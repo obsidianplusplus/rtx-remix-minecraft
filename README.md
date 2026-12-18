@@ -5,7 +5,14 @@
 Play Minecraft Java Edition with real-time path tracing on a
 GeForce RTX GPU, powered by NVIDIA RTX Remix.
 
-[Windows 中文安装指南](docs/WINDOWS_ZH.md) · 官方启动器、Java 25、Fabric（无需 Fabric API）、Forge 和 NeoForge。
+[Windows installation and version table](docs/WINDOWS.md) · [Windows 中文安装指南](docs/WINDOWS_ZH.md) · [Playing](docs/PLAYING.md)
+
+**Minecraft 26.4.1 beta** is available as a build target for Fabric Loader
+0.20.1, Forge 68.0.0 and NeoForge 26.4.1.0-beta. All use Java 25. On Windows,
+Default selects OpenGL. Explicit Vulkan keeps vanilla rendering. Switch back
+to Default or OpenGL and restart for RTX. Use `/rtx status`, `/rtx off` and
+`/rtx on` in chat. Use `/rtx settings` for native graphics settings. See [beta limits](docs/WINDOWS.md#minecraft-2641-beta)
+before choosing a version.
 
 ## How this edition differs from NVIDIA's repository
 
@@ -14,8 +21,8 @@ The table describes the differences from the original 1.21.1 project.
 
 | Area | Original NVIDIA edition | This edition |
 | --- | --- | --- |
-| Game versions | 1.21.1 on three loaders | Adds experimental targets. See the [version table](docs/WINDOWS_ZH.md) and [catalog](project-state.json). |
-| Java | Java 21 | Java 25 for the game. Gradle and mod compilation still use JDK 21. Building Forge for 1.20.1 also needs JDK 17. |
+| Game versions | 1.21.1 on three loaders | 9 versions and 19 game/loader combinations. See the [version table](docs/WINDOWS.md) and [catalog](project-state.json). |
+| Java | Java 21 | All games run on Java 25. Compilation targets Java 25 for 26.4.1 and Java 21 for the listed 1.20.x and 1.21.x versions. |
 | Fabric | Fabric Loader and Fabric API | Fabric Loader without a Fabric API dependency. Models that rely on the Fabric Renderer API still need testing. |
 | Windows installation | Official Minecraft Launcher and Prism Launcher | Adds Chinese guided setup, a Java picker, classic and Store profile selection, custom game directories, a preview and profile backups. |
 | Game and graphics | English UI and commands, Remix rendering | Adds Chinese settings and command feedback, diagnostics for startup and graphics compatibility, and changes to outlines and enchanted-item rendering. |
@@ -27,9 +34,9 @@ It omits the optional world and materials described under [Download](#download).
 
 Windows x64 checks included builds, automated tests and isolated installations
 using loader-generated version files and temporary launcher profiles.
-A separate test with the official launcher, Minecraft 1.21.1, Fabric and
-Java 25 reached a world with RTX enabled. Other combinations need their own
-gameplay checks. These results do not establish compatibility with every mod,
+Using the official launcher and Java 25, we entered a world with RTX enabled
+on 1.21.1 Fabric and on 26.4.1 Fabric and NeoForge. The 26.4.1 Forge build
+has passed build and installation checks. Its in-game test is still pending. These results do not establish compatibility with every mod,
 ARM64 or every Windows configuration. Back up worlds before changing versions.
 
 ## What To Expect
@@ -52,8 +59,9 @@ Three areas have had less attention than the rest:
   never reaches have had less care, and some will look wrong or run slowly.
 - **Minecraft versions.** The default is 1.21.1. Experimental builds include
   1.20.1 on Fabric and Forge, 1.20.3, 1.20.4 and 1.21.4 on Fabric, 1.20.5
-  on Fabric and NeoForge, and 1.20.6 and 1.21 on all three loaders.
-  Choose a matching [game and loader](docs/WINDOWS_ZH.md).
+  on Fabric and NeoForge, and 1.20.6, 1.21 and 26.4.1 on all three loaders.
+  Choose a matching [game and loader](docs/WINDOWS.md). Unlisted versions
+  have no build in this edition.
 
 We hope the community helps fill it out. If something breaks,
 [report it](docs/PLAYING.md#reporting-a-bug); if you can fix it, see
@@ -71,13 +79,13 @@ thin JARs under `components/` cannot be installed directly.
 
 1. Extract the installer bundle. If you use the official Minecraft Launcher,
    start the matching game version once, then close the game and launcher.
-2. Double-click `install.bat`. Choose the official launcher or Prism, the
+2. Double-click `install.bat`. Choose the game version, official launcher or Prism, the
    renderer, a loader and Java 25. Select the materials and showcase world
    if included. Review the profile and game directory, then press Y to install.
 3. Open the launcher and sign in. Start the profile or Prism instance shown
    at the end of the installation.
-4. In Singleplayer, choose **NVIDIA RTX Demo** if you installed the showcase
-   world, or open a world of your own.
+4. Create a test world and check `/rtx status` in chat. For a compatible
+   version with the showcase world installed, you can also open **NVIDIA RTX Demo**.
 
 The step-by-step version, with launcher advice and troubleshooting, is in
 [Playing](docs/PLAYING.md).
@@ -85,7 +93,7 @@ The step-by-step version, with launcher advice and troubleshooting, is in
 ## Requirements
 
 - Windows 10 or 11, x64 or ARM64.
-- A [supported Minecraft Java Edition version](docs/WINDOWS_ZH.md) on a Microsoft account that owns the game.
+- A [supported Minecraft Java Edition version](docs/WINDOWS.md) on a Microsoft account that owns the game.
 - A GeForce RTX 30-series or newer GPU with NVIDIA driver 616.92 or newer.
 - About 5 GB of free disk space while installing; about 3 GB stays in use.
 - An internet connection while the installer runs.
@@ -97,6 +105,7 @@ Fabric Loader alone. The installer leaves existing copies of Fabric API in
 place for any other mods that require it.
 
 Building from source requires JDK 21 for Gradle and the native bridge.
+Set `JAVA25_HOME` to a full JDK 25 to compile 26.4.1 and run Java 25 tests.
 Set `JDK17_HOME` to JDK 17 as well when building Forge for Minecraft 1.20.1.
 Development launches use Java 25 and Prism Launcher signed in to a Microsoft
 account that owns the game. See the [prerequisites](docs/GETTING_STARTED.md#prerequisites).
@@ -105,12 +114,17 @@ account that owns the game. See the [prerequisites](docs/GETTING_STARTED.md#prer
 
 The mod collects no data of its own. The RTX Remix runtime it carries can send
 basic session information and crash reports to NVIDIA. Its First Use Guide asks
-about both, with both on by default, and the Permissions tab of the RTX Remix
-Graphics Settings menu changes them at any time.
+about both, with both on by default. Versions with the RTX Remix Graphics
+Settings menu also provide a Permissions tab to change them.
 [Crash Reports And Privacy](docs/PLAYING.md#crash-reports-and-privacy) lists
 what is sent.
 
 ## What it does
+
+These features describe the default 1.21.1 build. The 26.4.1 beta captures
+terrain, water, entity and held-item models, quad particles, sky, clouds
+and selected block lights. The Copper Beacon, camera paths and in-game
+settings screen have yet to be ported.
 
 **Every block, mob, and item is lit by a path tracer.** Light bounces off walls,
 through glass, and out of torches the way it does in a film renderer, so shadows,
@@ -134,16 +148,16 @@ button into Remix's own Graphics Settings for the quality tier.
 
 ## Showcase World And Materials Pack
 
-Two extras go with the mod. Each release carries both, inside the installer
-bundle and as files of their own, and the installer puts them in place. The
-developer launcher in [`tools/`](tools/README.md) downloads both the first
-time it runs and launches into the world with the pack on.
+Full releases may offer two extras. The local Windows ZIP omits both.
+Check compatibility before using an older world or pack with 26.4.1.
+The beta uses the active block atlas and does not bundle the 1.21.1
+baseline PBR textures.
 
 - **RTX Remix Materials**, a texture resource pack created by an art team at
   NVIDIA, is the look the renderer was made for, and the recommended way to
   play. The installer turns it on above the textures built into the mod and
-  below your own packs. Without it, the mod's built-in baseline textures give
-  vanilla's textures simpler materials. Its normal and specular maps follow the
+  below your own packs. On 1.21.1, the mod's baseline textures give vanilla
+  simpler materials when the pack is absent. Its normal and specular maps follow the
   [LabPBR standard](https://shaderlabs.org/wiki/LabPBR_Material_Standard), so
   other renderers and shader packs that read LabPBR may be able to use it too,
   but it has only been tested with this mod. Its `_sss` subsurface maps are

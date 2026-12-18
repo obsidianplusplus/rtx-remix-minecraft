@@ -4,6 +4,8 @@
 
 这份指南从解压到首次进入世界，也介绍手动安装、联机、隐私和排错。使用安装包不需要开发工具。先看[本版差异](../README.zh-CN.md#本版与-nvidia-官方仓库的区别)和 [Windows 版本表](WINDOWS_ZH.md)。
 
+完整安装包提供 **9 个游戏版本、19 种游戏与加载器组合**。官方启动器、Prism 和手动安装均使用 **Java 25**。26.4.1 的三种加载器均为测试版，请先查看[功能范围](WINDOWS_ZH.md#2641-测试版)，使用独立目录和新测试世界。
+
 ## 准备工作
 
 - Windows 10 或 11，x64 或 ARM64，使用与系统架构一致的安装包和 Java 25。拥有 Minecraft Java 版的 Microsoft 账号。
@@ -29,32 +31,42 @@
 5. 选择一种有匹配版本的加载器。自动查找 Java 25，或输入 Java 安装目录、`java.exe`、`javaw.exe` 的路径。缺少匹配架构的 Java 时可下载 Eclipse Temurin。
 6. 若同时有官方经典版和商店版配置文件，选择实际使用的文件。多个配置匹配时按名称和目录确认。预览游戏版本、加载器、Java、目录和要替换的文件，再按 Y。
 7. 打开启动器。便携 Prism 位于 `%LOCALAPPDATA%\RtxRemixMinecraft\PrismLauncher\prismlauncher.exe`。在 Prism 的「账号」中进入「管理账号」，选择添加 Microsoft 账号。
-8. 启动完成页列出的配置或实例。复用的官方配置保留原名。进入单人游戏，打开自己的世界或 **NVIDIA RTX Demo**。
+8. 启动完成页列出的配置或实例。复用的官方配置保留原名。进入单人游戏，创建测试世界。若已安装与当前版本兼容的展示世界，也可选择 **NVIDIA RTX Demo**。
 
 ### 手动安装
 
 已有模组实例时，先配置 Java 25 和[匹配的加载器](WINDOWS_ZH.md)，再选择同一游戏版本的独立通用 JAR。安装包内的 `components` 组件缺少原生运行时，不能单独放入 `mods`。第三方模型若只实现 Fabric Renderer API，可能无法正确显示。
 
 1. 将独立 JAR 放入实例的 `mods\`。通用包在首次启动时解压本机架构的运行时和纹理。
-2. 将 `RTX-Remix-Materials-<version>.zip` 原样放入 `resourcepacks\`，启动游戏并在「选项」「资源包」中启用。
-3. 将 `RTX-Remix-Showcase-World-<version>.zip` 解压到 `saves\`。确保路径为 `saves\NVIDIA RTX Demo`，没有多套一层目录。
-4. 可选用安装器的 2 GB 堆与 G1GC 参数，完整值见[安装脚本](../packaging/installer.ps1)的 `RECOMMENDED_JVM_ARGS`。
+2. 若有兼容的可选材质包，将 `RTX-Remix-Materials-<version>.zip` 原样放入 `resourcepacks\`，启动游戏并在「选项」「资源包」中启用。
+3. 若有兼容的展示世界，将 `RTX-Remix-Showcase-World-<version>.zip` 解压到 `saves\`。确保路径为 `saves\NVIDIA RTX Demo`，没有多套一层目录。
+4. 26.4.1 可保留启动器的默认 JVM 参数或已有设置。向导为官方启动器安装该版时也会保留这些参数。表中的 1.20.x 和 1.21.x 可选用 2 GB 堆与 G1GC 参数，完整值见[安装脚本](../packaging/installer.ps1)的 `RECOMMENDED_JVM_ARGS`。
 
 手动安装需自行更换 JAR 和资源包，移除时参考[文件清单](../packaging/INSTALL.md#uninstall)，不要依赖向导的升级、修复和卸载记录。
 
 ## 首次启动和检查
 
-安装或升级后，运行时会在游戏窗口出现前解压，机械硬盘可能需要更长时间。进入世界后要等待着色器编译。短时间的暗画面、平面效果或场景不完整可以先观察。启用的个人资源包可以覆盖 RTX Remix Materials，所有资源包都能覆盖内置基础 PBR 材质。
+安装或升级后，解压运行时和编译着色器需要时间。短时间的暗画面或场景不完整可以先观察。1.21.1 的内置基础 PBR 材质可由 RTX Remix Materials 和更高优先级的个人资源包覆盖。26.4.1 读取游戏当前图集和兼容资源包，未内置旧版基础材质。
 
-在聊天栏输入 `/rtx status`。正常时能看到「渲染器：已初始化」「SDK：可用」，总开关显示是否启用 RTX。按 F8 切换，或执行 `/rtx off`、观察、再执行 `/rtx on`。
+在聊天栏输入 `/rtx status` 查看中文诊断。执行 `/rtx off` 观察原版画面，再执行 `/rtx on` 重新启用光追。
+
+**26.4.1 测试版**　单行报告以 `RTX Remix 26.4.1` 开头。初始化后会列出区块、地形页、实体绘制次数和含地形的光追帧数。首批地形页就绪前仍会显示原版画面。间隔几秒再次查询，观察含地形的光追帧数是否增长。
+
+Windows 上保持默认图形后端即可使用 OpenGL。手动指定 Vulkan 时游戏保留原版渲染。要恢复光追，请切换到默认或 OpenGL 并重启游戏。若启动器支持自定义游戏参数，也可加入 `--graphicsBackend OPENGL`，请勿填在 JVM 参数栏。初始化失败后需排查原因并重启游戏。
+
+**1.21.1**　正常时能看到「渲染器：已初始化」「SDK：可用」，总开关显示是否启用 RTX。也可按 F8 切换。
 
 ### 设置
+
+以下设置和快捷键适用于 1.21.1。26.4.1 测试版使用 `/rtx settings` 打开原生图形设置，Alt+X 切换原生开发者菜单。模组按菜单状态接管并归还键鼠输入。旧版设置页、F8 切换及相机路径命令尚未移植。
 
 标题页或暂停菜单的「选项」中有 RTX Remix 设置，可调整距离、帧率、天空、照明和材质。画质档由其中的 RTX Remix 图形设置按钮打开原生菜单。Alt+X 打开开发者菜单。两者都有自己的保存与覆盖规则，见[设置详解](SETTINGS.zh-CN.md)。
 
 原生菜单和首次使用指南打开时会接管所有键鼠输入，包括 Esc。用菜单的关闭按钮或 Alt+X 退出。若不希望每次启动都看到首次使用指南，选择 **Never Show This Again**。
 
 ## 多人游戏
+
+26.4.1 测试版的四条命令在本机处理，尚未注册铜信标，也没有区域编辑命令。以下例子适用于 1.21.1。
 
 路径追踪和 `/rtx` 命令主要影响本机画面。铜信标是真实方块，服务器也需安装模组才能放置。单人世界保存 `/rtx zone` 定义的区域，多人模式只作用于本次客户端会话。单人游戏用于稳定帧时间的区块发送节流不适用于远端服务器。多人模式测试较少。
 
@@ -65,20 +77,21 @@
 - **基本会话和系统信息**　每次启动可提交模组、游戏、加载器、Remix 的版本和构建信息，以及 GPU、驱动、Windows 版本、内存和会话配置。
 - **技术崩溃信息**　发生崩溃时可提交上述系统信息、崩溃类型、GPU 诊断状态、进程内存快照和 `remix-dxvk.log`。
 
-直接关闭向导会保留当前勾选状态。可取消任意一项，也可在图形设置的 **Permissions** 页修改。待提交数据保存在游戏目录 `rtx-remix\logs\.sentry-native\`，成功上传后删除。关闭技术崩溃信息后仍会在本地记录，下次启动询问是否发送，拒绝则删除。详见 [NVIDIA 隐私政策](https://www.nvidia.com/en-us/about-nvidia/privacy-policy/)与[运行时崩溃报告文档](https://github.com/NVIDIAGameWorks/dxvk-remix/blob/main/documentation/SentryCrashReporting.md)。
+直接关闭向导会保留当前勾选状态。可取消任意一项，支持原生图形设置菜单的版本也可在 **Permissions** 页修改。待提交数据保存在游戏目录 `rtx-remix\logs\.sentry-native\`，成功上传后删除。关闭技术崩溃信息后仍会在本地记录，下次启动询问是否发送，拒绝则删除。详见 [NVIDIA 隐私政策](https://www.nvidia.com/en-us/about-nvidia/privacy-policy/)与[运行时崩溃报告文档](https://github.com/NVIDIAGameWorks/dxvk-remix/blob/main/documentation/SentryCrashReporting.md)。
 
 ## 故障排查
 
 | 现象 | 建议 |
 | --- | --- |
 | 初入世界画面暗、建筑不完整，或启动前像卡死 | 首次解压和编译着色器需要时间。持续不恢复再查日志 |
+| 26.4.1 使用 `/rtx on` 后仍显示原版画面 | 查看 `/rtx status` 的后端与初始化诊断。恢复 OpenGL 后重启并查阅 `logs\latest.log`。若已初始化，观察地形页数是否增长 |
 | 方块像纸片或塑料 | 确认已启用 RTX Remix Materials，暂时停用优先级更高的包，检查贴图和配套图覆盖 |
 | 日志含 `NVIDIA driver is below the minimum supported by RTX Remix` | 驱动低于运行时要求，游戏会关闭。通过 NVIDIA 应用或[驱动页面](https://www.nvidia.com/en-us/drivers/)更新 |
 | `/rtx status` 显示未初始化 | 查 `logs\latest.log` 中 `Failed to initialize RTX Remix renderer` 之后的具体错误，检查被点名的配置文件、DLL 或 OpenGL 扩展 |
 | 笔记本回退原版、黑屏或异常缓慢 | 在 Windows「系统」「显示」「图形」中为本次选择的 `javaw.exe` 指定高性能独显，重新启动 |
 | SmartScreen 提示 Prism 下载风险 | 核对来源，可从 [Prism 官网](https://prismlauncher.org/)自行安装，运行一次后让向导检测 |
 | 找不到便携版 Prism | 手动指定含 `prismlauncher.exe` 的目录 |
-| 远视距卡顿 | 降低游戏渲染距离，或在 RTX Remix 图形设置中降低质量档 |
+| 远视距卡顿 | 降低游戏渲染距离。1.21.1 还可在 RTX Remix 图形设置中降低质量档 |
 | 无法启动游戏 | 核对启动配置、游戏版本、加载器、Java 25 和 Windows 架构 |
 | 同时安装其他模组后崩溃、黑屏或画面异常 | 用独立实例仅装本模组重试，再分批加入其他模组，优先检查渲染和区块加载相关模组 |
 

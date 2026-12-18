@@ -61,7 +61,8 @@ jobs:
       - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
         with:
           distribution: temurin
-          java-version: ${{ matrix.javaTarget }}
+          # Gradle 8.11 由 JDK 21 启动，新版客户端通过 JAVA25_HOME 选择编译和测试工具链。
+          java-version: ${{ matrix.javaTarget > 21 && '21' || matrix.javaTarget }}
       - name: Build and test target
         env:
           TARGET_MINECRAFT_VERSION: ${{ matrix.minecraftVersion }}
@@ -102,7 +103,8 @@ jobs:
       - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
         with:
           distribution: temurin
-          java-version: ${{ matrix.javaTarget }}
+          # Gradle 8.11 由 JDK 21 启动，新版客户端通过 JAVA25_HOME 选择编译和测试工具链。
+          java-version: ${{ matrix.javaTarget > 21 && '21' || matrix.javaTarget }}
       # 由公开的 Packman 仓库获取固定版本的运行时，无需凭据。
       - name: Package universal target
         env:

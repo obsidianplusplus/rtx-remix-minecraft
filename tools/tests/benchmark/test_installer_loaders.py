@@ -953,3 +953,41 @@ def test_single_target_bundle_with_full_catalog_uses_jar_version(tmp_path: Path)
     assert "Asked:" not in result.stdout
     assert "Selected: 1.20.1" in result.stdout
     assert "Available: 1.20.1" in result.stdout
+
+
+@pytest.mark.parametrize(
+    ("loader", "version_id"),
+    [
+        ("Fabric", "fabric-loader-0.20.1-26.4.1"),
+        ("Forge", "26.4.1-forge-68.0.0"),
+        ("NeoForge", "neoforge-26.4.1.0-beta"),
+    ],
+)
+@pytest.mark.parametrize("java_args", [None, "-Xmx5G -XX:+UseZGC"])
+def test_launcher_keeps_26_4_1_jvm_defaults_or_user_overrides(
+    tmp_path: Path, loader: str, version_id: str, java_args: str | None
+):
+    """新版由启动器按系统选择回收器，安装器只写入 Java 路径。"""
+    _, env = multi_version_release(tmp_path, "26.4.1")
+    appdata = tmp_path / "AppData"
+    env["APPDATA"] = str(appdata)
+    mc = appdata / ".minecraft"
+    version = mc / "versions" / version_id
+    version.mkdir(parents=True)
+    (version / f"{version_id}.json").write_text("{}", encoding="utf-8")
+    profile = {"name": "新版游戏", "lastVersionId": version_id, "gameDir": str(tmp_path / "游戏目录")}
+    if java_args:
+        profile["javaArgs"] = java_args
+    profiles = mc / "launcher_profiles.json"
+    original = json.dumps({"profiles": {"chosen": profile}}, ensure_ascii=False).encode("utf-8")
+    profiles.write_bytes(original)
+    java = tmp_path / "Java 25" / "bin" / "java.exe"
+
+    result = run_harness(
+        tmp_path, "-Action", "SelectProfile", "-Loader", loader, "-JavaExe", str(java), "-ProfileId", "chosen", env=env
+    )
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert profiles.with_suffix(".json.bak").read_bytes() == original
+    actual = json.loads(profiles.read_bytes())["profiles"]["chosen"]
+    assert actual == {**profile, "javaDir": str(java.with_name("javaw.exe"))}

@@ -109,6 +109,7 @@ $script:PRISM_PORTABLE_DIR   = Join-Path $env:LOCALAPPDATA 'RtxRemixMinecraft\Pr
 $script:PRISM_DATA_DIR_RECORD = Join-Path $env:LOCALAPPDATA 'RtxRemixMinecraft\prism-data-dir.txt'
 $script:MANAGED_JDK_DIR      = $null
 $script:MC_VERSION           = $null
+$script:KEEP_LAUNCHER_JVM    = $false
 $script:JAVA_TARGET          = $null
 $script:FABRIC_INSTALLER_VER = '1.0.1'
 # Fabric 安装器的配置键只含游戏版本。版本目录还包含加载器版本，升级时必须匹配后者。
@@ -153,6 +154,8 @@ $script:LOADER_INSTALLER_SHA256 = @{
     'neoforge-20.5.21-beta-installer.jar' = 'a7161d984a5f72395c53557e546e555290f1e2f4a7e4b3b701a0f9a21509b66e'
     'neoforge-20.6.144-installer.jar' = 'c3d5ba609ba9fbc6e49cd1aa0968234728c89cc726b49fe29d71e2b481a1b3d0'
     'forge-1.21-51.0.33-installer.jar' = 'e59cbc05af015b2e6c083703a60f931b88e931f14cc9c97c401d4f72fc14e1ec'
+    'forge-26.4.1-68.0.0-installer.jar' = '629b346a4636465dd9943797461d402d79a8409daf0719618bc63577813f9b0e'
+    'neoforge-26.4.1.0-beta-installer.jar' = '16e1155c006ab33cb0f970eab979b25c3a54144673bd8dba96d9e13ec8cfba08'
     'forge-1.21.1-52.1.20-installer.jar' = '6b83521a70aaf5371af8c4c9f97d930d51ec4266ac6ec3bc975182fba2ef9f62'
     'neoforge-21.0.167-installer.jar' = '41f27bce9874fdb51040eb76ca89830c49e0dd0be4261a9dabbab3cd7c9f1687'
     'neoforge-21.1.265-installer.jar' = 'a547ccc30a80a675d1c61d04b55d10c45c39a86971e09731482c50a24399d1a2'
@@ -434,6 +437,7 @@ function Set-MinecraftVersion {
     $selected = $script:PROJECT_CATALOG[$VersionId]
     $minecraft = $selected.State.minecraft
     $script:MC_VERSION = $VersionId
+    $script:KEEP_LAUNCHER_JVM = $minecraft.launcherJvmDefaults -eq $true
     $script:JAVA_TARGET = if ($minecraft.javaRuntime) { [int]$minecraft.javaRuntime } else { [int]$minecraft.javaTarget }
     $script:MC_DATA_VERSION = [int]$minecraft.dataVersion
     $script:MANAGED_JDK_DIR = Join-Path $env:LOCALAPPDATA "RtxRemixMinecraft\jdk-$($script:JAVA_TARGET)"
@@ -455,7 +459,7 @@ function Select-MinecraftVersion {
         $version = $script:PROJECT_CATALOG[$versionId]
         [pscustomobject]@{
             Label = "Minecraft $versionId"
-            Hint = "$($version.Loaders.Count) 个加载器"
+            Hint = ($version.Loaders.Values.DisplayName -join ' / ')
             Value = $versionId
         }
     })
@@ -2428,6 +2432,11 @@ function Sync-JvmArgs {
 
 function Update-MsJvmArgs {
     param([pscustomobject]$Profile, [switch]$Unattended)
+    # 26.4.1 根据系统和可用内存选择回收器与堆大小。保留已有参数，未设置时交给官方启动器。
+    if ($script:KEEP_LAUNCHER_JVM) {
+        Write-Info '保留当前配置的 JVM 参数。未指定参数时使用官方启动器提供的默认值。'
+        return $false
+    }
     $current = $Profile.javaArgs
     if ($current -eq $script:RECOMMENDED_JVM_ARGS) {
         Write-Info '官方启动器的 JVM 参数已与推荐值一致。'
@@ -2724,7 +2733,7 @@ function Confirm-JvmArgsOverwrite {
     Write-Host "     $($script:C_BOLD)当前参数$($script:C_RESET)     $($script:C_DIM)$Current$($script:C_RESET)"
     Write-Host "     $($script:C_BOLD)推荐参数$($script:C_RESET) $($script:C_DIM)$Recommended$($script:C_RESET)"
     Write-Host ''
-    Write-Host "  Minecraft $($script:MC_VERSION) 默认使用 G1GC 和 2 GB 堆内存。"
+    Write-Host '  安装器推荐使用 G1GC 和 2 GB 最大堆内存。'
     Write-Host '  替换后，原先的分析选项、测试开关或自定义内存将不再生效。'
     foreach ($line in $Note) { if ($line) { Write-Host "  $line" } }
     return (Confirm-YesNo -Prompt '是否使用默认 JVM 参数替换当前设置？' -DefaultNo)
@@ -3574,6 +3583,12 @@ function Invoke-InstallOrUpgrade {
         $javaHint = if ($installerJava) { Split-Path -Parent $installerJava } else { "将下载到 $($script:MANAGED_JDK_DIR)" }
         Write-Host "  Java $($script:JAVA_TARGET)     $javaHint"
         Write-Host "  渲染模组    $($provider.InstalledJar)"
+        if ($script:PROJECT_CATALOG[$script:MC_VERSION].State.loaders.($provider.Id).supportTier -eq 'experimental') {
+            Write-Warn '这是实验性适配。建议使用独立游戏目录并先备份存档。'
+        }
+        if ($script:KEEP_LAUNCHER_JVM -and $launcher -eq 'Microsoft') {
+            Write-Host '  启动参数    保留已有设置，未指定时使用游戏默认值。'
+        }
         $installed = Get-InstalledModVersion -McDir $mcDir
         if ($installed) { Write-Warn "将替换此目录下的 RTX Remix 模组（$installed）。" }
         if ($launcher -eq 'Microsoft' -and $script:MS_TARGET.Version -and $script:MS_TARGET.Version -ne $provider.VersionId) {

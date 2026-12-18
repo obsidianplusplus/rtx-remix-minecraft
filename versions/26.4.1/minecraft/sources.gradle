@@ -1,0 +1,32 @@
+// SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+// SPDX-License-Identifier: Apache-2.0
+
+apply from: rootProject.file('versions/26.4.1/minecraft/client.gradle')
+
+// 引用兼容的相机变换、性能计数和模组自有资源。原版资源、数据包和混入配置由本版负责。
+def shared = rootProject.file('versions/1.21.1/minecraft/main')
+def sources = [
+        'com/nvidia/rtxremix/minecraft/WorldCameraPose.java',
+        'com/nvidia/rtxremix/minecraft/profiling/ProfileScope.java',
+        'com/nvidia/rtxremix/minecraft/terrain/SkyLightSurfaceScanPolicy.java',
+] as Set
+def resources = new File(shared, 'resources')
+sourceSets.main.java {
+    srcDir new File(shared, 'java')
+    exclude { item ->
+        !item.directory && item.file.toPath().startsWith(shared.toPath()) &&
+                !sources.contains(item.relativePath.pathString)
+    }
+}
+sourceSets.main.resources {
+    srcDir resources
+    exclude { item ->
+        !item.directory && item.file.toPath().startsWith(resources.toPath()) &&
+                !item.relativePath.pathString.startsWith('assets/rtx-remix-renderer/')
+    }
+}
+
+// 用相同样本比较各版本的实体、粒子和光照捕获语义。
+processTestResources {
+    from(rootProject.file('versions/1.21.1/minecraft/test/resources/canonical-capture-semantics.properties'))
+}

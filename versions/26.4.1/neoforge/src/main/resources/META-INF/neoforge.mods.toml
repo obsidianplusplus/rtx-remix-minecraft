@@ -1,0 +1,29 @@
+modLoader="javafml"
+loaderVersion="[13,)"
+license="Apache-2.0"
+
+[[mixins]]
+config="rtx-remix-renderer.mixins.json"
+
+[[mods]]
+modId="rtx_remix_renderer"
+version="${version}"
+displayName="RTX Remix for Minecraft"
+description='''Minecraft Java ${minecraftVersion} 的实验性 RTX Remix 光追适配。
+需要 Windows、Java ${javaTarget} 和 OpenGL。输入 /rtx status 查看状态。
+本模组并非 Minecraft 官方产品，未经 Mojang 或 Microsoft 批准，与两者均无关联。
+NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.'''
+
+[[dependencies.rtx_remix_renderer]]
+modId="neoforge"
+type="required"
+versionRange="${loaderVersionRange}"
+ordering="NONE"
+side="CLIENT"
+
+[[dependencies.rtx_remix_renderer]]
+modId="minecraft"
+type="required"
+versionRange="${minecraftVersionRange}"
+ordering="NONE"
+side="CLIENT"

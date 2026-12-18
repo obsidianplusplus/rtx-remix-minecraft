@@ -2,20 +2,59 @@
 
 **English** · [简体中文](WINDOWS_ZH.md) · [Project overview](../README.md)
 
-This independent edition targets Minecraft Java Edition on Windows. Use the
-[game and loader table](WINDOWS_ZH.md) to choose a supported combination.
-“实验性” marks experimental versions. “未提供” means this build has no
-component for that combination. “无对应发行版” means there is no corresponding
-loader release. Choose just one loader for each installation.
+This independent edition targets Minecraft Java Edition on Windows. Choose
+one loader per installation and use **Java 25** with the official launcher,
+Prism or a manual installation.
 
-The official launcher test on Windows x64 reached a world with RTX enabled
-on 1.21.1 with Fabric and Java 25. Other combinations, including 1.20.1 with
-Fabric or Forge and 1.21.4 with Fabric, still need in-game verification.
+## Game versions and loaders
+
+The full Windows bundle covers **9 game versions and 19 game/loader combinations**.
+Minecraft 1.21.1 is the default. Only the listed combinations have components.
+
+| Minecraft | Fabric Loader | Forge | NeoForge | Game runtime |
+| --- | --- | --- | --- | --- |
+| 26.4.1 (beta) | 0.20.1 | 68.0.0 | 26.4.1.0-beta | Java 25 |
+| 1.21.4 (experimental) | 0.20.1 | Unavailable | Unavailable | Java 25 |
+| 1.21.1 | 0.20.1 | 52.1.20 | 21.1.265 | Java 25 |
+| 1.21 (experimental) | 0.20.1 | 51.0.33 | 21.0.167 | Java 25 |
+| 1.20.6 (experimental) | 0.20.1 | 50.2.15 | 20.6.144 | Java 25 |
+| 1.20.5 (experimental) | 0.20.1 | No release | 20.5.21-beta | Java 25 |
+| 1.20.4 (experimental) | 0.20.1 | Unavailable | Unavailable | Java 25 |
+| 1.20.3 (experimental) | 0.20.1 | Unavailable | Unavailable | Java 25 |
+| 1.20.1 (experimental) | 0.20.1 | 47.4.29 | Unavailable | Java 25 |
+
+All three 26.4.1 builds are in beta. Fabric and NeoForge reached a single-player
+world with RTX enabled through the official launcher. Forge passed build and
+installation checks and still needs in-game testing. The earlier gameplay
+checks below cover 1.21.1 Fabric. Back up saves
+and use a separate game directory for each beta installation.
 
 The Fabric build requires Fabric Loader alone. Existing Fabric API files are
 preserved for other mods. The Windows ZIP contains the renderer and the
 matching native runtime. Minecraft itself, the optional world and the art
 pack are separate.
+
+## Minecraft 26.4.1 beta
+
+**Graphics backend.** On Windows, leave Minecraft's graphics backend on
+Default to use OpenGL. An explicit Vulkan selection is respected and
+Minecraft renders the vanilla picture. To restore RTX, select Default or
+OpenGL and restart the game. If your launcher supports custom game arguments,
+you can use `--graphicsBackend OPENGL`. Keep this out of the JVM arguments.
+
+**In-game checks.** Type `/rtx status` in chat for a Chinese diagnostic.
+After initialization it shows counts for chunks, terrain pages, entity draws
+and path-traced frames with terrain. Minecraft shows the vanilla picture while the first terrain pages
+load. Use `/rtx off` and `/rtx on` to switch rendering. If initialization
+fails, resolve the reported error and restart the game.
+
+**Scope.** The new client uses RenderPearl and SDL3. The adapter reads
+Minecraft's terrain meshes, water, entity and held-item models, and quad
+particles. It also handles sky, clouds and selected block lights. Special
+models and particles may be missing. Use `/rtx settings` for native graphics settings and Alt+X for the developer menu.
+The 1.21.1 settings screen, F8 toggle, Copper Beacon, camera recording and zone editing
+commands have yet to be ported. Start with a new test world. Compatibility
+with older showcase worlds and resource packs needs separate testing.
 
 ## Official Minecraft Launcher
 
@@ -30,8 +69,9 @@ pack are separate.
 4. Select Java 25, enter a Java directory or `bin\javaw.exe`, or let the
    installer download a matching runtime. Review the preview and confirm.
 5. Reopen the launcher, select the profile shown at the end of setup, and
-   enter a world. Check `/rtx status`. Alt+X opens the native developer menu.
-   Use `/rtx off` to turn path tracing off.
+   enter a world. Check `/rtx status`. For 26.4.1, setup preserves existing
+   JVM arguments and lets the official launcher choose its defaults when
+   the field is empty.
 
 Settings and command feedback are primarily in Simplified Chinese. Minecraft
 has its own language selector. Native menus and logs can remain in English.
@@ -47,10 +87,22 @@ Use `install.bat` again to upgrade, repair or remove the mod. The thin
 components inside the ZIP cannot run without the matching native payload.
 See [Playing](PLAYING.md) for detailed instructions.
 
+## Prism and manual installations
+
+- **Prism.** In `install.bat`, select Minecraft, Prism, a loader and Java 25.
+  Check the Java path in the instance shown by the wizard. Sign in with the
+  account that owns the game and start that instance.
+- **Existing modded instance.** Select Java 25 for your architecture and
+  install the loader listed above. Put the matching standalone release JAR
+  with its native payload in that instance's `mods` directory. If you have
+  only the Windows ZIP, use its wizard. See the
+  [manual installation instructions](PLAYING.md#installing-without-the-installer).
+
 ## Building from source
 
-Set `JAVA_HOME` to JDK 21 and `JAVA25_HOME` to the game JDK 25. Gradle 8.11.1
-runs on JDK 21. The latter variable also selects Java 25 for tests.
+Set `JAVA_HOME` to JDK 21 for Gradle 8.11.1 and the native bridge. Point
+`JAVA25_HOME` at a full JDK 25 for 26.4.1 compilation and Java 25 tests.
+The listed 1.20.x and 1.21.x components still target Java 21 bytecode.
 For the full archive, set `JDK17_HOME` to JDK 17 as well so ForgeGradle
 can compile its mapping injections for Forge 47.4.29 on 1.20.1. Install
 Visual Studio C++ Build Tools or, for local x64 builds, point

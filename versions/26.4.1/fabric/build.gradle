@@ -1,0 +1,39 @@
+// SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+// SPDX-License-Identifier: Apache-2.0
+
+plugins {
+    id 'java'
+}
+
+apply from: rootProject.file('gradle/loader-module.gradle')
+apply from: rootProject.file('versions/26.4.1/minecraft/sources.gradle')
+
+// 原版已发布无混淆的客户端。直接以正式名称编译，打包时不再重映射。
+repositories {
+    maven {
+        url = 'https://maven.fabricmc.net/'
+        content { includeGroup 'net.fabricmc' }
+    }
+}
+
+dependencies {
+    implementation "${loaderState.loader.coordinate}:${loaderState.loader.version}@jar"
+}
+
+// 只执行类转换验证，不启动游戏主函数或访问用户的游戏目录。
+tasks.register('verifyFabricClient', JavaExec) {
+    group = 'verification'
+    dependsOn tasks.jar, tasks.testClasses
+    mainClass = 'com.nvidia.rtxremix.fabric.VerifyFabricClient'
+    javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) }
+    classpath = sourceSets.test.output + configurations.testRuntimeClasspath
+    def scratch = layout.buildDirectory.dir('fabric-client-check')
+    workingDir scratch
+    jvmArgs '--enable-native-access=ALL-UNNAMED', '-Dstdout.encoding=UTF-8', '-Dstderr.encoding=UTF-8'
+    doFirst {
+        scratch.get().asFile.mkdirs()
+        args tasks.jar.archiveFile.get().asFile.absolutePath
+    }
+}
+
+tasks.named('check') { dependsOn 'verifyFabricClient' }
